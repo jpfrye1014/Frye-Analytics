@@ -16,9 +16,9 @@ python ftr_rankings.py
 1. Download the [Torvik 2026–27 team-results CSV](https://barttorvik.com/2027_team_results.csv)
    and save it in the project folder as `2027_team_results.csv`.
 2. Copy `games_template.csv` to `games.csv` and enter the games from the weekly
-   H2H window. Use one row per team result, with `team`, `opponent`, `won`,
-   `margin`, and `venue` columns. Enter `True` or `False` for `won`, the
-   absolute point margin, and `H`, `A`, or `N` for venue. Team names should
+   H2H window. Use one row per team result, with `date`, `team`, `opponent`,
+   `won`, `margin`, and `venue` columns. Enter `True` or `False` for `won`,
+   the absolute point margin, and `H`, `A`, or `N` for venue. Team names should
    match Torvik's names when available.
 3. Run:
 
