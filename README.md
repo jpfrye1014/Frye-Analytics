@@ -38,3 +38,8 @@ The two downloaded/updated input files are local data and are not tracked by
 Git. Replace the Torvik CSV and update `games.csv`, then run the script and
 commit/push the updated `site/index.html` to `main`. GitHub Actions deploys that
 page to GitHub Pages; the input CSVs are not published.
+
+For the initial setup, select **GitHub Actions** as the source under the
+repository's [Pages settings](https://github.com/jpfrye1014/Frye-Analytics/settings/pages).
+Future pushes to `main` that update `site/index.html` deploy the refreshed
+rankings automatically.
