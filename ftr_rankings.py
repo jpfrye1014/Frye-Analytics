@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+from html import escape
 from pathlib import Path
 
 import numpy as np
@@ -8,6 +10,7 @@ PAC12_MID_MAJOR_EXCLUSIONS = {"Gonzaga", "Oregon State", "Washington State"}
 MID_MAJOR_EXCLUDED_CONFERENCES = {"ACC", "B10", "B12", "BE", "P12", "SEC"}
 TORVIK_CSV = Path(__file__).with_name("2027_team_results.csv")
 GAMES_CSV = Path(__file__).with_name("games.csv")
+SITE_PATH = Path(__file__).with_name("site") / "index.html"
 
 
 def calc_h2h_delta(
@@ -153,21 +156,118 @@ def update_ftr_top20(
     return board.head(top_n)
 
 
+def build_ftr_boards(
+    teams_df: pd.DataFrame,
+    games_df: pd.DataFrame,
+    top_n: int = 20,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    full_board = update_ftr_top20(teams_df, games_df, top_n=len(teams_df))
+    overall_top = full_board.head(top_n)
+    mid_major_top = update_ftr_top20(
+        teams_df,
+        games_df,
+        top_n=top_n,
+        mid_major_only=True,
+    )
+    bottom = full_board.tail(top_n).iloc[::-1].copy()
+    return overall_top, mid_major_top, bottom
+
+
+def write_static_site(
+    overall_top: pd.DataFrame,
+    mid_major_top: pd.DataFrame,
+    bottom: pd.DataFrame,
+    games_df: pd.DataFrame,
+    output_path: Path = SITE_PATH,
+) -> None:
+    if "date" in games_df and not games_df.empty:
+        game_window = escape(f"{games_df['date'].min()} to {games_df['date'].max()}")
+    else:
+        game_window = "weekly results provided"
+
+    generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+    def table_html(board: pd.DataFrame) -> str:
+        return board.to_html(
+            index=False,
+            border=0,
+            classes="ranking-table",
+            escape=True,
+            float_format=lambda value: f"{value:.2f}",
+        )
+
+    page = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frye Analytics | FTR Rankings</title>
+  <style>
+    :root {{ color-scheme: light; font-family: system-ui, sans-serif; }}
+    body {{ margin: 0; background: #f3f5f8; color: #172033; }}
+    header {{ padding: 2rem max(1rem, calc((100% - 1100px) / 2)); background: #152849; color: white; }}
+    header p {{ margin-bottom: 0; color: #d7e3f4; }}
+    main {{ max-width: 1100px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }}
+    nav {{ display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; }}
+    a {{ color: #1457a6; }}
+    section {{ margin: 1.5rem 0 2rem; }}
+    .table-wrap {{ overflow-x: auto; background: white; border-radius: 0.6rem; box-shadow: 0 2px 8px #17203314; }}
+    table {{ border-collapse: collapse; width: 100%; min-width: 700px; }}
+    th, td {{ padding: 0.65rem 0.8rem; border-bottom: 1px solid #e4e9f0; text-align: left; white-space: nowrap; }}
+    th {{ background: #eaf0f7; }}
+    td:nth-last-child(-n+3), th:nth-last-child(-n+3) {{ text-align: right; }}
+    .meta {{ color: #536176; font-size: 0.92rem; }}
+    footer {{ margin-top: 2rem; color: #536176; font-size: 0.9rem; }}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Frye Analytics FTR Rankings</h1>
+    <p>Lower adjusted FTR scores indicate stronger composite standing.</p>
+  </header>
+  <main>
+    <p class="meta">Generated {generated_at} | H2H results: {game_window}</p>
+    <nav>
+      <a href="#overall">Overall Top 20</a>
+      <a href="#mid-major">Mid-Major Top 20</a>
+      <a href="#bottom">Bottom 20</a>
+    </nav>
+    <section id="overall">
+      <h2>Overall Top 20</h2>
+      <div class="table-wrap">{table_html(overall_top)}</div>
+    </section>
+    <section id="mid-major">
+      <h2>Mid-Major Top 20</h2>
+      <p class="meta">Excludes ACC, Big Ten, Big 12, Big East, Pac-12, and SEC teams.</p>
+      <div class="table-wrap">{table_html(mid_major_top)}</div>
+    </section>
+    <section id="bottom">
+      <h2>Bottom 20</h2>
+      <div class="table-wrap">{table_html(bottom)}</div>
+    </section>
+    <footer>
+      Baseline uses Torvik adjusted offensive efficiency minus adjusted defensive
+      efficiency, normalized across the supplied team list to a 0-25 scale.
+      Head-to-head adjustments use the weekly game results supplied to the model.
+    </footer>
+  </main>
+</body>
+</html>
+"""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(page, encoding="utf-8")
+
+
 if __name__ == "__main__":
     teams_data = load_torvik_teams(TORVIK_CSV)
     past_week_games = load_games(GAMES_CSV)
-    full_board = update_ftr_top20(teams_data, past_week_games, top_n=len(teams_data))
-    mid_major_top_20 = update_ftr_top20(
-        teams_data,
-        past_week_games,
-        top_n=20,
-        mid_major_only=True,
-    )
-    bottom_20 = full_board.tail(20).iloc[::-1]
+    overall_top, mid_major_top, bottom_20 = build_ftr_boards(teams_data, past_week_games)
+    write_static_site(overall_top, mid_major_top, bottom_20, past_week_games)
 
     print("Overall Top 20")
-    print(full_board.head(20).to_string(index=False))
+    print(overall_top.to_string(index=False))
     print("\nMid-Major Top 20")
-    print(mid_major_top_20.to_string(index=False))
+    print(mid_major_top.to_string(index=False))
     print("\nBottom 20")
     print(bottom_20.to_string(index=False))
+    print(f"\nWebsite generated at {SITE_PATH}")
