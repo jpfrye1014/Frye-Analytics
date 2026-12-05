@@ -5,6 +5,7 @@ import pandas as pd
 
 ROAD_WIN_MULTIPLIER = 1.25
 PAC12_MID_MAJOR_EXCLUSIONS = {"Gonzaga", "Oregon State", "Washington State"}
+MID_MAJOR_EXCLUDED_CONFERENCES = {"ACC", "B10", "B12", "BE", "P12", "SEC"}
 TORVIK_CSV = Path(__file__).with_name("2027_team_results.csv")
 GAMES_CSV = Path(__file__).with_name("games.csv")
 
@@ -139,7 +140,10 @@ def update_ftr_top20(
     board["ftr_adj"] = (board["ftr_base"] + board["h2h_mod"]).round(2)
 
     if mid_major_only:
-        board = board[~board["team"].isin(PAC12_MID_MAJOR_EXCLUSIONS)].copy()
+        board = board[
+            ~board["conf"].isin(MID_MAJOR_EXCLUDED_CONFERENCES)
+            & ~board["team"].isin(PAC12_MID_MAJOR_EXCLUSIONS)
+        ].copy()
 
     board = (
         board.sort_values(["ftr_adj", "team"], ascending=[True, True])
@@ -152,5 +156,18 @@ def update_ftr_top20(
 if __name__ == "__main__":
     teams_data = load_torvik_teams(TORVIK_CSV)
     past_week_games = load_games(GAMES_CSV)
-    updated_top_20 = update_ftr_top20(teams_data, past_week_games, top_n=20)
-    print(updated_top_20.to_string(index=False))
+    full_board = update_ftr_top20(teams_data, past_week_games, top_n=len(teams_data))
+    mid_major_top_20 = update_ftr_top20(
+        teams_data,
+        past_week_games,
+        top_n=20,
+        mid_major_only=True,
+    )
+    bottom_20 = full_board.tail(20).iloc[::-1]
+
+    print("Overall Top 20")
+    print(full_board.head(20).to_string(index=False))
+    print("\nMid-Major Top 20")
+    print(mid_major_top_20.to_string(index=False))
+    print("\nBottom 20")
+    print(bottom_20.to_string(index=False))

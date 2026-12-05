@@ -28,7 +28,10 @@ python ftr_rankings.py
 
 The script derives adjusted net efficiency as `adjoe - adjde` and maps the
 full Torvik team list linearly onto the model's 0–25 FTR scale (strongest = 0,
-weakest = 25). It then applies the H2H modifiers and prints the Top 20.
+weakest = 25). It then applies the H2H modifiers and prints the overall Top 20,
+mid-major Top 20, and bottom 20. The mid-major board excludes ACC, Big Ten,
+Big 12, Big East, Pac-12, and SEC teams, plus the explicitly excluded programs
+in `ftr_rankings.py`.
 
 The two downloaded/updated input files are local data and are not tracked by
 Git. Replace the Torvik CSV and update `games.csv` each day.
