@@ -1,8 +1,12 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
 ROAD_WIN_MULTIPLIER = 1.25
 PAC12_MID_MAJOR_EXCLUSIONS = {"Gonzaga", "Oregon State", "Washington State"}
+TORVIK_CSV = Path(__file__).with_name("2027_team_results.csv")
+GAMES_CSV = Path(__file__).with_name("games.csv")
 
 
 def calc_h2h_delta(
@@ -29,6 +33,75 @@ def calc_h2h_delta(
     # Dampen loss penalty slightly against top-tier opponents
     loss_dampener = 0.65 if opp_ftr <= 10.0 else 0.85
     return round(float(delta * loss_dampener), 2)
+
+
+def load_torvik_teams(csv_path: str | Path) -> pd.DataFrame:
+    """Load Torvik team results and map adjusted efficiency margin to FTR_base 0-25."""
+    source = pd.read_csv(csv_path)
+    required = {"team", "conf", "record", "adjoe", "adjde"}
+    missing = required - set(source.columns)
+    if missing:
+        raise ValueError(f"{csv_path} is missing required columns: {', '.join(sorted(missing))}")
+    source["team"] = source["team"].astype("string").str.strip()
+    if source.empty or source["team"].isna().any() or source["team"].eq("").any():
+        raise ValueError(f"{csv_path} must contain team rows with team names")
+    if source["team"].duplicated().any():
+        raise ValueError(f"{csv_path} contains duplicate team names")
+
+    for column in ("adjoe", "adjde"):
+        source[column] = pd.to_numeric(source[column], errors="raise")
+    if source[["adjoe", "adjde"]].isna().any().any():
+        raise ValueError(f"{csv_path} contains missing adjusted efficiency ratings")
+
+    adj_net = source["adjoe"] - source["adjde"]
+    if not np.isfinite(adj_net.to_numpy()).all():
+        raise ValueError(f"{csv_path} contains invalid adjusted efficiency ratings")
+    net_range = float(adj_net.max() - adj_net.min())
+    if net_range == 0:
+        raise ValueError(f"{csv_path} adjusted efficiency ratings have no range")
+
+    teams = source[["team", "conf", "record"]].copy()
+    teams["ftr_base"] = (25.0 * (adj_net.max() - adj_net) / net_range).round(2)
+    return teams
+
+
+def load_games(csv_path: str | Path) -> pd.DataFrame:
+    """Load game results with one row per team result."""
+    games = pd.read_csv(csv_path)
+    required = {"team", "opponent", "won", "margin", "venue"}
+    missing = required - set(games.columns)
+    if missing:
+        raise ValueError(f"{csv_path} is missing required columns: {', '.join(sorted(missing))}")
+    if games.empty:
+        raise ValueError(f"{csv_path} contains no game rows; add results from the weekly H2H window")
+    if games[list(required)].isna().any().any():
+        raise ValueError(f"{csv_path} contains missing game values")
+
+    games["team"] = games["team"].astype(str).str.strip()
+    games["opponent"] = games["opponent"].astype(str).str.strip()
+    if games["team"].eq("").any() or games["opponent"].eq("").any():
+        raise ValueError(f"{csv_path} contains blank team names")
+
+    def parse_result(value: object) -> bool:
+        result = str(value).strip().lower()
+        if result in {"true", "1", "w", "win"}:
+            return True
+        if result in {"false", "0", "l", "loss"}:
+            return False
+        raise ValueError(f"Unrecognized game result: {value!r}; use True/False or W/L")
+
+    games["won"] = games["won"].map(parse_result)
+    margins = pd.to_numeric(games["margin"], errors="raise")
+    if (margins % 1 != 0).any():
+        raise ValueError(f"{csv_path} margins must be whole numbers")
+    games["margin"] = margins.astype(int)
+    games["venue"] = games["venue"].astype(str).str.strip().str.upper()
+    invalid_venues = set(games["venue"]) - {"H", "A", "N"}
+    if invalid_venues:
+        raise ValueError(
+            f"{csv_path} has invalid venues: {', '.join(sorted(invalid_venues))}; use H, A, or N"
+        )
+    return games
 
 
 def update_ftr_top20(
@@ -77,29 +150,7 @@ def update_ftr_top20(
 
 
 if __name__ == "__main__":
-    teams_data = pd.DataFrame([
-        {"team": "Houston", "conf": "Big 12", "record": "8-0", "ftr_base": 0.65},
-        {"team": "Florida", "conf": "SEC", "record": "7-1", "ftr_base": 1.68},
-        {"team": "Arizona", "conf": "Big 12", "record": "7-1", "ftr_base": 2.72},
-        {"team": "Virginia", "conf": "ACC", "record": "9-0", "ftr_base": 8.80},
-        {"team": "Louisville", "conf": "ACC", "record": "7-1", "ftr_base": 11.35},
-        {"team": "Duke", "conf": "ACC", "record": "5-2", "ftr_base": 3.35},
-        {"team": "Kansas", "conf": "Big 12", "record": "7-1", "ftr_base": 2.99},
-        {"team": "Michigan St.", "conf": "Big Ten", "record": "6-1", "ftr_base": 2.87},
-        {"team": "Texas", "conf": "SEC", "record": "8-0", "ftr_base": 9.20},
-        {"team": "Illinois", "conf": "Big Ten", "record": "7-1", "ftr_base": 4.90},
-    ])
-
-    past_week_games = pd.DataFrame([
-        {"team": "Houston", "opponent": "Queens", "won": True, "margin": 35, "venue": "H"},
-        {"team": "Arizona", "opponent": "Ole Miss", "won": True, "margin": 11, "venue": "N"},
-        {"team": "Virginia", "opponent": "Marquette", "won": True, "margin": 6, "venue": "N"},
-        {"team": "Virginia", "opponent": "Xavier", "won": True, "margin": 12, "venue": "N"},
-        {"team": "Louisville", "opponent": "St. John's", "won": True, "margin": 3, "venue": "N"},
-        {"team": "Duke", "opponent": "UConn", "won": True, "margin": 14, "venue": "N"},
-        {"team": "Texas", "opponent": "Saint Mary's", "won": True, "margin": 3, "venue": "N"},
-        {"team": "Illinois", "opponent": "Winthrop", "won": True, "margin": 50, "venue": "H"},
-    ])
-
-    updated_top_10 = update_ftr_top20(teams_data, past_week_games, top_n=10)
-    print(updated_top_10.to_string(index=False))
+    teams_data = load_torvik_teams(TORVIK_CSV)
+    past_week_games = load_games(GAMES_CSV)
+    updated_top_20 = update_ftr_top20(teams_data, past_week_games, top_n=20)
+    print(updated_top_20.to_string(index=False))

@@ -11,17 +11,24 @@ Install the Python dependencies (`numpy` and `pandas`), then run:
 python ftr_rankings.py
 ```
 
-## Updating the sample data
+## Updating the board
 
-Torvik's team-results CSV is available at
-[barttorvik.com/2027_team_results.csv](https://barttorvik.com/2027_team_results.csv).
-Use the season-ending year in the filename; for the 2026–27 season, that is
-`2027`. If the browser displays the CSV as text, save the page with a `.csv`
-extension.
+1. Download the [Torvik 2026–27 team-results CSV](https://barttorvik.com/2027_team_results.csv)
+   and save it in the project folder as `2027_team_results.csv`.
+2. Copy `games_template.csv` to `games.csv` and enter the games from the weekly
+   H2H window. Use one row per team result, with `team`, `opponent`, `won`,
+   `margin`, and `venue` columns. Enter `True` or `False` for `won`, the
+   absolute point margin, and `H`, `A`, or `N` for venue. Team names should
+   match Torvik's names when available.
+3. Run:
 
-The current script does not import this CSV or fetch game results. To update the
-board, replace the sample `teams_data` and `past_week_games` values in
-`ftr_rankings.py`. Team rows must provide `team`, `conf`, `record`, and
-`ftr_base`; game rows must provide `team`, `opponent`, `won`, `margin`, and
-`venue`. Convert source ratings to the model's lower-is-stronger `ftr_base`
-scale before entering them.
+   ```sh
+   python ftr_rankings.py
+   ```
+
+The script derives adjusted net efficiency as `adjoe - adjde` and maps the
+full Torvik team list linearly onto the model's 0–25 FTR scale (strongest = 0,
+weakest = 25). It then applies the H2H modifiers and prints the Top 20.
+
+The two downloaded/updated input files are local data and are not tracked by
+Git. Replace the Torvik CSV and update `games.csv` each day.
