@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from html import escape
+from html.parser import HTMLParser
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +12,117 @@ MID_MAJOR_EXCLUDED_CONFERENCES = {"ACC", "B10", "B12", "BE", "P12", "SEC"}
 TORVIK_CSV = Path(__file__).with_name("2027_team_results.csv")
 GAMES_CSV = Path(__file__).with_name("games.csv")
 SITE_PATH = Path(__file__).with_name("site") / "index.html"
+PLAYER_STATS_HTML = Path(__file__).with_name("d1_player_stats_2026_12_06.csv.htm")
+PLAYER_MID_MAJOR_EXCLUDED_CONFERENCES = {
+    "ACC", "B10", "B12", "BE", "SEC", "P12",
+    "Big 12", "Big Ten", "Big East", "Pac-12",
+}
+PLAYER_MID_MAJOR_EXCLUDED_TEAMS = {
+    "Gonzaga", "Oregon St.", "Oregon State", "Washington St.", "Washington State",
+}
+
+
+class TorvikPlayerTableParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.tables: list[list[list[str]]] = []
+        self.current_table: list[list[str]] | None = None
+        self.current_row: list[str] | None = None
+        self.current_cell: list[str] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "table":
+            self.current_table = []
+            self.tables.append(self.current_table)
+        elif tag == "tr" and self.current_table is not None:
+            self.current_row = []
+        elif tag in {"td", "th"} and self.current_row is not None:
+            self.current_cell = []
+
+    def handle_data(self, data: str) -> None:
+        if self.current_cell is not None:
+            self.current_cell.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in {"td", "th"} and self.current_cell is not None:
+            cell = " ".join(" ".join(self.current_cell).split())
+            self.current_row.append(cell)
+            self.current_cell = None
+        elif tag == "tr" and self.current_row is not None:
+            self.current_table.append(self.current_row)
+            self.current_row = None
+        elif tag == "table":
+            self.current_table = None
+
+
+def load_torvik_player_stats(html_path: str | Path) -> pd.DataFrame:
+    """Extract Torvik's player ratings table from a saved player-stat page."""
+    parser = TorvikPlayerTableParser()
+    parser.feed(Path(html_path).read_text(encoding="utf-8", errors="replace"))
+    player_table = next(
+        (
+            table
+            for table in parser.tables
+            if any("PRPG!" in cell for row in table for cell in row)
+        ),
+        None,
+    )
+    if player_table is None:
+        raise ValueError(f"{html_path} does not contain a Torvik PRPG! player table")
+
+    players = []
+    for row in player_table:
+        if len(row) < 21 or not row[0].isdigit():
+            continue
+        try:
+            players.append(
+                {
+                    "player": row[4],
+                    "team": row[6],
+                    "conf": row[7],
+                    "gp": int(float(row[8])),
+                    "min_pct": float(row[10]),
+                    "prpg": float(row[11]),
+                    "d_prpg": float(row[12]),
+                    "bpm": float(row[13]),
+                    "off_rtg": float(row[16]),
+                    "def_rtg": float(row[17]),
+                    "usg": float(row[18]),
+                    "efg": float(row[19]),
+                    "ts": float(row[20]),
+                }
+            )
+        except ValueError as error:
+            raise ValueError(f"Could not parse a Torvik player row in {html_path}: {row[4]}") from error
+
+    if not players:
+        raise ValueError(f"{html_path} contains no parseable Torvik player rows")
+    return pd.DataFrame(players)
+
+
+def build_torvik_player_boards(
+    players_df: pd.DataFrame,
+    top_n: int = 20,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Rank players by Torvik PRPG!, using BPM and minutes as tie-breakers."""
+    qualified = players_df[
+        (players_df["gp"] >= 7) & (players_df["min_pct"] >= 50.0)
+    ].copy()
+
+    def ranked(board: pd.DataFrame) -> pd.DataFrame:
+        board = board.sort_values(
+            ["prpg", "bpm", "min_pct", "player"],
+            ascending=[False, False, False, True],
+        ).reset_index(drop=True)
+        board.insert(0, "rank", board.index + 1)
+        return board.head(top_n)
+
+    overall = ranked(qualified)
+    mid_major = qualified[
+        ~qualified["conf"].isin(PLAYER_MID_MAJOR_EXCLUDED_CONFERENCES)
+        & ~qualified["team"].isin(PLAYER_MID_MAJOR_EXCLUDED_TEAMS)
+    ].copy()
+    return overall, ranked(mid_major)
 
 
 def calc_h2h_delta(
@@ -179,6 +291,8 @@ def write_static_site(
     bottom: pd.DataFrame,
     games_df: pd.DataFrame,
     output_path: Path = SITE_PATH,
+    player_boards: tuple[pd.DataFrame, pd.DataFrame] | None = None,
+    player_source_count: int | None = None,
 ) -> None:
     if "date" in games_df and not games_df.empty:
         game_window = escape(f"{games_df['date'].min()} to {games_df['date'].max()}")
@@ -195,6 +309,35 @@ def write_static_site(
             escape=True,
             float_format=lambda value: f"{value:.2f}",
         )
+
+    player_nav = ""
+    player_sections = ""
+    if player_boards is not None:
+        overall_players, mid_major_players = player_boards
+        player_nav = (
+            '      <a href="#player-overall">Player Top 20</a>\n'
+            '      <a href="#player-mid-major">Mid-Major Player Top 20</a>'
+        )
+        completeness_note = ""
+        if len(mid_major_players) < 20:
+            source_count = player_source_count or len(mid_major_players)
+            completeness_note = (
+                '<p class="meta">Only '
+                f"{len(mid_major_players)} eligible mid-major players were found among "
+                f"the {source_count} player rows in this Torvik snapshot; the list is incomplete.</p>"
+            )
+        player_sections = f"""
+        <section id="player-overall">
+      <h2>Player Top 20</h2>
+      <p class="meta">Ranked by Torvik PRPG!; BPM, minutes share, and player name break ties.</p>
+      <div class="table-wrap">{table_html(overall_players)}</div>
+        </section>
+        <section id="player-mid-major">
+      <h2>Mid-Major Player Top 20</h2>
+      {completeness_note}
+      <div class="table-wrap">{table_html(mid_major_players)}</div>
+        </section>
+"""
 
     page = f"""<!doctype html>
 <html lang="en">
@@ -223,15 +366,17 @@ def write_static_site(
 <body>
   <header>
     <h1>Frye Analytics FTR Rankings</h1>
-    <p>Lower adjusted FTR scores indicate stronger composite standing.</p>
+        <p>Lower adjusted FTR scores indicate stronger team standing. Higher Torvik PRPG! scores indicate stronger player standing.</p>
   </header>
   <main>
     <p class="meta">Generated {generated_at} | H2H results: {game_window}</p>
     <nav>
+{player_nav}
       <a href="#overall">Overall Top 20</a>
       <a href="#mid-major">Mid-Major Top 20</a>
       <a href="#bottom">Bottom 20</a>
     </nav>
+{player_sections}
     <section id="overall">
       <h2>Overall Top 20</h2>
       <div class="table-wrap">{table_html(overall_top)}</div>
@@ -248,7 +393,9 @@ def write_static_site(
     <footer>
       Baseline uses Torvik adjusted offensive efficiency minus adjusted defensive
       efficiency, normalized across the supplied team list to a 0-25 scale.
-      Head-to-head adjustments use the weekly game results supplied to the model.
+            Head-to-head adjustments use the weekly game results supplied to the model.
+            Player boards use Torvik PRPG! rankings and exclude the specified high-major
+            conferences and programs from the mid-major list.
     </footer>
   </main>
 </body>
@@ -262,7 +409,16 @@ if __name__ == "__main__":
     teams_data = load_torvik_teams(TORVIK_CSV)
     past_week_games = load_games(GAMES_CSV)
     overall_top, mid_major_top, bottom_20 = build_ftr_boards(teams_data, past_week_games)
-    write_static_site(overall_top, mid_major_top, bottom_20, past_week_games)
+    player_data = load_torvik_player_stats(PLAYER_STATS_HTML)
+    overall_players, mid_major_players = build_torvik_player_boards(player_data)
+    write_static_site(
+        overall_top,
+        mid_major_top,
+        bottom_20,
+        past_week_games,
+        player_boards=(overall_players, mid_major_players),
+        player_source_count=len(player_data),
+    )
 
     print("Overall Top 20")
     print(overall_top.to_string(index=False))
@@ -270,4 +426,13 @@ if __name__ == "__main__":
     print(mid_major_top.to_string(index=False))
     print("\nBottom 20")
     print(bottom_20.to_string(index=False))
+    print("\nPlayer Top 20 (Torvik PRPG!)")
+    print(overall_players.to_string(index=False))
+    print("\nMid-Major Player Top 20")
+    print(mid_major_players.to_string(index=False))
+    if len(mid_major_players) < 20:
+        print(
+            f"\nOnly {len(mid_major_players)} eligible mid-major players were found "
+            f"among {len(player_data)} Torvik player rows."
+        )
     print(f"\nWebsite generated at {SITE_PATH}")
