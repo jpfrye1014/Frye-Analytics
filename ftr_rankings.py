@@ -10,9 +10,91 @@ ROAD_WIN_MULTIPLIER = 1.25
 PAC12_MID_MAJOR_EXCLUSIONS = {"Gonzaga", "Oregon State", "Washington State"}
 MID_MAJOR_EXCLUDED_CONFERENCES = {"ACC", "B10", "B12", "BE", "P12", "SEC"}
 TORVIK_CSV = Path(__file__).with_name("2027_team_results.csv")
+NET_RANKINGS_HTML = Path(__file__).with_name("2027_net_rankings.html")
 GAMES_CSV = Path(__file__).with_name("games.csv")
 SITE_PATH = Path(__file__).with_name("site") / "index.html"
 PLAYER_STATS_HTML = Path(__file__).with_name("d1_player_stats_2026_12_06.csv.htm")
+NET_TEAM_ALIASES = {
+    "St. John's (NY)": "St. John's",
+    "Southern California": "USC",
+    "Miami (FL)": "Miami FL",
+    "Ole Miss": "Mississippi",
+    "UConn": "Connecticut",
+    "South Fla.": "South Florida",
+    "Miami (OH)": "Miami OH",
+    "Western Ky.": "Western Kentucky",
+    "NIU": "Northern Illinois",
+    "Seattle U": "Seattle",
+    "Sam Houston": "Sam Houston St.",
+    "McNeese": "McNeese St.",
+    "UNCW": "UNC Wilmington",
+    "Central Ark.": "Central Arkansas",
+    "UT Martin": "Tennessee Martin",
+    "App State": "Appalachian St.",
+    "SFA": "Stephen F. Austin",
+    "Western Mich.": "Western Michigan",
+    "Fla. Atlantic": "Florida Atlantic",
+    "Lamar University": "Lamar",
+    "A&M-Corpus Christi": "Texas A&M Corpus Chris",
+    "Boston U.": "Boston University",
+    "CSUN": "Cal St. Northridge",
+    "N.C. A&T": "North Carolina A&T",
+    "UIC": "Illinois Chicago",
+    "Southern Ill.": "Southern Illinois",
+    "Saint Mary's (CA)": "Saint Mary's",
+    "CSU Bakersfield": "Cal St. Bakersfield",
+    "ETSU": "East Tennessee St.",
+    "Col. of Charleston": "Charleston",
+    "Central Mich.": "Central Michigan",
+    "Northern Ariz.": "Northern Arizona",
+    "Western Caro.": "Western Carolina",
+    "UTRGV": "UT Rio Grande Valley",
+    "North Ala.": "North Alabama",
+    "LMU (CA)": "Loyola Marymount",
+    "FGCU": "Florida Gulf Coast",
+    "Grambling": "Grambling St.",
+    "Kansas City": "UMKC",
+    "Charleston So.": "Charleston Southern",
+    "FDU": "Fairleigh Dickinson",
+    "Ga. Southern": "Georgia Southern",
+    "Omaha": "Nebraska Omaha",
+    "Eastern Ky.": "Eastern Kentucky",
+    "Eastern Wash.": "Eastern Washington",
+    "Southeastern La.": "Southeastern Louisiana",
+    "UNI": "Northern Iowa",
+    "SIUE": "SIU Edwardsville",
+    "Northern Ky.": "Northern Kentucky",
+    "Prairie View": "Prairie View A&M",
+    "Central Conn. St.": "Central Connecticut",
+    "Northern Colo.": "Northern Colorado",
+    "Nicholls": "Nicholls St.",
+    "California Baptist": "Cal Baptist",
+    "Southern Ind.": "Southern Indiana",
+    "Southeast Mo. St.": "Southeast Missouri St.",
+    "Army West Point": "Army",
+    "Mississippi Val.": "Mississippi Valley St.",
+    "West Ga.": "West Georgia",
+    "LSU New Orleans": "New Orleans",
+    "N.C. Central": "North Carolina Central",
+    "UIW": "Incarnate Word",
+    "Southern U.": "Southern",
+    "ULM": "Louisiana Monroe",
+    "Western Ill.": "Western Illinois",
+    "UAlbany": "Albany",
+    "Eastern Ill.": "Eastern Illinois",
+    "UMES": "Maryland Eastern Shore",
+    "Loyola Maryland": "Loyola MD",
+    "Alcorn": "Alcorn St.",
+    "Ark.-Pine Bluff": "Arkansas Pine Bluff",
+    "St. Thomas (MN)": "St. Thomas",
+    "Queens (NC)": "Queens",
+    "Bethune-Cookman": "Bethune Cookman",
+    "Eastern Mich.": "Eastern Michigan",
+    "Gardner-Webb": "Gardner Webb",
+    "Middle Tenn.": "Middle Tennessee",
+    "NC State": "N.C. State",
+    "Southern Miss.": "Southern Miss",
+}
 PLAYER_MID_MAJOR_EXCLUDED_CONFERENCES = {
     "ACC", "B10", "B12", "BE", "SEC", "P12",
     "Big 12", "Big Ten", "Big East", "Pac-12",
@@ -22,7 +104,7 @@ PLAYER_MID_MAJOR_EXCLUDED_TEAMS = {
 }
 
 
-class TorvikPlayerTableParser(HTMLParser):
+class HTMLTableParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.tables: list[list[list[str]]] = []
@@ -57,7 +139,7 @@ class TorvikPlayerTableParser(HTMLParser):
 
 def load_torvik_player_stats(html_path: str | Path) -> pd.DataFrame:
     """Extract Torvik's player ratings table from a saved player-stat page."""
-    parser = TorvikPlayerTableParser()
+    parser = HTMLTableParser()
     parser.feed(Path(html_path).read_text(encoding="utf-8", errors="replace"))
     player_table = next(
         (
@@ -98,6 +180,44 @@ def load_torvik_player_stats(html_path: str | Path) -> pd.DataFrame:
     if not players:
         raise ValueError(f"{html_path} contains no parseable Torvik player rows")
     return pd.DataFrame(players)
+
+
+def load_ncaa_net_rankings(html_path: str | Path) -> pd.DataFrame:
+    """Extract the NCAA NET team ranks from a saved rankings page."""
+    parser = HTMLTableParser()
+    parser.feed(Path(html_path).read_text(encoding="utf-8", errors="replace"))
+    ranking_table = next(
+        (
+            table
+            for table in parser.tables
+            if table and len(table[0]) >= 2 and table[0][:2] == ["Rank", "School"]
+        ),
+        None,
+    )
+    if ranking_table is None:
+        raise ValueError(f"{html_path} does not contain an NCAA NET rankings table")
+
+    teams = []
+    for row in ranking_table[1:]:
+        if len(row) < 2 or not row[0].isdigit():
+            continue
+        teams.append(
+            {
+                "team": NET_TEAM_ALIASES.get(row[1], row[1]).strip(),
+                "net_rank": int(row[0]),
+            }
+        )
+
+    rankings = pd.DataFrame(teams)
+    if rankings.empty:
+        raise ValueError(f"{html_path} contains no parseable NCAA NET rankings")
+    if rankings["team"].eq("").any():
+        raise ValueError(f"{html_path} contains blank team names in the NET rankings")
+    if rankings["team"].duplicated().any() or rankings["net_rank"].duplicated().any():
+        raise ValueError(f"{html_path} contains duplicate NCAA NET teams or ranks")
+    if set(rankings["net_rank"]) != set(range(1, len(rankings) + 1)):
+        raise ValueError(f"{html_path} NET ranks must be consecutive integers starting at 1")
+    return rankings
 
 
 def build_torvik_player_boards(
@@ -151,8 +271,11 @@ def calc_h2h_delta(
     return round(float(delta * loss_dampener), 2)
 
 
-def load_torvik_teams(csv_path: str | Path) -> pd.DataFrame:
-    """Load Torvik team results and map adjusted efficiency margin to FTR_base 0-25."""
+def load_torvik_teams(
+    csv_path: str | Path,
+    net_html_path: str | Path = NET_RANKINGS_HTML,
+) -> pd.DataFrame:
+    """Blend normalized Torvik adjusted net efficiency and NCAA NET rank scores."""
     source = pd.read_csv(csv_path)
     required = {"team", "conf", "record", "adjoe", "adjde"}
     missing = required - set(source.columns)
@@ -163,6 +286,18 @@ def load_torvik_teams(csv_path: str | Path) -> pd.DataFrame:
         raise ValueError(f"{csv_path} must contain team rows with team names")
     if source["team"].duplicated().any():
         raise ValueError(f"{csv_path} contains duplicate team names")
+
+    net_rankings = load_ncaa_net_rankings(net_html_path)
+    missing_net = set(source["team"]) - set(net_rankings["team"])
+    extra_net = set(net_rankings["team"]) - set(source["team"])
+    if missing_net or extra_net:
+        details = []
+        if missing_net:
+            details.append(f"missing NET ranks for: {', '.join(sorted(missing_net)[:10])}")
+        if extra_net:
+            details.append(f"teams not in Torvik CSV: {', '.join(sorted(extra_net)[:10])}")
+        raise ValueError(f"{net_html_path} team list does not match {csv_path}; {'; '.join(details)}")
+    source = source.merge(net_rankings, on="team", how="left", validate="one_to_one")
 
     for column in ("adjoe", "adjde"):
         source[column] = pd.to_numeric(source[column], errors="raise")
@@ -177,7 +312,15 @@ def load_torvik_teams(csv_path: str | Path) -> pd.DataFrame:
         raise ValueError(f"{csv_path} adjusted efficiency ratings have no range")
 
     teams = source[["team", "conf", "record"]].copy()
-    teams["ftr_base"] = (25.0 * (adj_net.max() - adj_net) / net_range).round(2)
+    teams["torvik_ftr"] = (25.0 * (adj_net.max() - adj_net) / net_range).round(2)
+    net_rank_range = int(source["net_rank"].max() - source["net_rank"].min())
+    if net_rank_range == 0:
+        raise ValueError(f"{net_html_path} NET rankings have no rank range")
+    teams["net_rank"] = source["net_rank"]
+    teams["net_ftr"] = (
+        25.0 * (source["net_rank"] - source["net_rank"].min()) / net_rank_range
+    ).round(2)
+    teams["ftr_base"] = ((teams["torvik_ftr"] + teams["net_ftr"]) / 2.0).round(2)
     return teams
 
 
@@ -391,8 +534,8 @@ def write_static_site(
       <div class="table-wrap">{table_html(bottom)}</div>
     </section>
     <footer>
-      Baseline uses Torvik adjusted offensive efficiency minus adjusted defensive
-      efficiency, normalized across the supplied team list to a 0-25 scale.
+      Baseline averages Torvik adjusted net efficiency and NCAA NET rank, each
+      normalized across Division I to a 0-25 scale. Lower scores are stronger.
             Head-to-head adjustments use the weekly game results supplied to the model.
             Player boards use Torvik PRPG! rankings and exclude the specified high-major
             conferences and programs from the mid-major list.
@@ -406,7 +549,7 @@ def write_static_site(
 
 
 if __name__ == "__main__":
-    teams_data = load_torvik_teams(TORVIK_CSV)
+    teams_data = load_torvik_teams(TORVIK_CSV, NET_RANKINGS_HTML)
     past_week_games = load_games(GAMES_CSV)
     overall_top, mid_major_top, bottom_20 = build_ftr_boards(teams_data, past_week_games)
     player_data = load_torvik_player_stats(PLAYER_STATS_HTML)
