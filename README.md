@@ -33,10 +33,17 @@ python ftr_rankings.py
 The baseline equally averages Torvik adjusted net efficiency (`adjoe - adjde`)
 and the NCAA NET rank. Each is normalized across the Division I team list to a
 0-25 FTR scale (strongest = 0, weakest = 25), then the script applies the H2H
-modifiers and prints the overall Top 20, mid-major Top 20, and bottom 20. The
-mid-major board excludes ACC, Big Ten, Big 12, Big East, Pac-12, and SEC teams,
-plus the explicitly excluded programs in `ftr_rankings.py`. Each run also
-regenerates `site/index.html`.
+modifiers and prints the overall Top 20, mid-major Top 20, bottom 20, and a
+full conference ranking table. Teams are ranked within each conference by
+adjusted FTR. The mid-major board excludes ACC, Big Ten, Big 12, Big East,
+Pac-12, and SEC teams, plus the explicitly excluded programs in
+`ftr_rankings.py`. Each run also regenerates `site/index.html`.
+
+The three Top 20 boards show the previous rank and movement from the last
+NET-based rankings page. The first update starts a new baseline, so previous
+rank is `NR`; later updates read the rankings from the existing `site/index.html`.
+Positive movement means a team rose in the rankings, while negative movement
+means it fell. Teams absent from the previous board are marked `NEW`.
 
 The downloaded Torvik CSV, NCAA rankings HTML, and `games.csv` are local inputs
 and are not tracked by Git. Update them weekly, then run the script and

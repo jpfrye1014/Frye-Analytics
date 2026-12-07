@@ -108,14 +108,19 @@ class HTMLTableParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.tables: list[list[list[str]]] = []
+        self.table_sections: list[str | None] = []
         self.current_table: list[list[str]] | None = None
         self.current_row: list[str] | None = None
         self.current_cell: list[str] | None = None
+        self.current_section: str | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag == "table":
+        if tag == "section":
+            self.current_section = dict(attrs).get("id")
+        elif tag == "table":
             self.current_table = []
             self.tables.append(self.current_table)
+            self.table_sections.append(self.current_section)
         elif tag == "tr" and self.current_table is not None:
             self.current_row = []
         elif tag in {"td", "th"} and self.current_row is not None:
@@ -135,6 +140,8 @@ class HTMLTableParser(HTMLParser):
             self.current_row = None
         elif tag == "table":
             self.current_table = None
+        elif tag == "section":
+            self.current_section = None
 
 
 def load_torvik_player_stats(html_path: str | Path) -> pd.DataFrame:
@@ -218,6 +225,79 @@ def load_ncaa_net_rankings(html_path: str | Path) -> pd.DataFrame:
     if set(rankings["net_rank"]) != set(range(1, len(rankings) + 1)):
         raise ValueError(f"{html_path} NET ranks must be consecutive integers starting at 1")
     return rankings
+
+
+def load_previous_board_ranks(
+    html_path: str | Path,
+) -> dict[str, dict[str, int]] | None:
+    """Read previous board ranks when the saved page has rank-history columns."""
+    path = Path(html_path)
+    if not path.exists():
+        return None
+
+    parser = HTMLTableParser()
+    parser.feed(path.read_text(encoding="utf-8", errors="replace"))
+    board_tables = {
+        section: table
+        for section, table in zip(parser.table_sections, parser.tables)
+        if section in {"overall", "mid-major", "bottom"}
+    }
+    if not board_tables:
+        return None
+    if set(board_tables) != {"overall", "mid-major", "bottom"}:
+        raise ValueError(f"{html_path} is missing one or more previous ranking boards")
+
+    has_history = ["previous_rank" in table[0] for table in board_tables.values()]
+    if not any(has_history):
+        return None
+    if not all(has_history):
+        raise ValueError(f"{html_path} has incomplete previous-rank columns")
+
+    previous_ranks: dict[str, dict[str, int]] = {}
+    for section, table in board_tables.items():
+        headers = table[0]
+        if "rank" not in headers or "team" not in headers:
+            raise ValueError(f"{html_path} has an invalid {section} ranking table")
+        rank_index = headers.index("rank")
+        team_index = headers.index("team")
+        board_ranks: dict[str, int] = {}
+        for row in table[1:]:
+            if len(row) <= max(rank_index, team_index):
+                raise ValueError(f"{html_path} has a malformed {section} ranking row")
+            team = row[team_index].strip()
+            try:
+                rank = int(row[rank_index])
+            except ValueError as error:
+                raise ValueError(
+                    f"{html_path} has an invalid rank in the {section} board"
+                ) from error
+            if not team or team in board_ranks:
+                raise ValueError(f"{html_path} has a blank or duplicate team in {section}")
+            board_ranks[team] = rank
+        previous_ranks[section] = board_ranks
+    return previous_ranks
+
+
+def add_rank_movement(
+    board: pd.DataFrame,
+    previous_ranks: dict[str, int] | None,
+) -> pd.DataFrame:
+    """Add prior board rank and movement, with positive movement indicating a rise."""
+    result = board.copy()
+    prior = result["team"].map(previous_ranks or {})
+    if previous_ranks is None:
+        result.insert(1, "previous_rank", "NR")
+        result.insert(2, "movement", "--")
+        return result
+
+    previous_rank = prior.map(lambda rank: int(rank) if pd.notna(rank) else "NR")
+    movement = [
+        "NEW" if pd.isna(previous) else f"{int(previous) - int(current):+d}"
+        for current, previous in zip(result["rank"], prior)
+    ]
+    result.insert(1, "previous_rank", previous_rank)
+    result.insert(2, "movement", movement)
+    return result
 
 
 def build_torvik_player_boards(
@@ -396,6 +476,13 @@ def update_ftr_top20(
 
     board["h2h_mod"] = board["team"].map(weekly_h2h)
     board["ftr_adj"] = (board["ftr_base"] + board["h2h_mod"]).round(2)
+    conference_order = board.sort_values(
+        ["conf", "ftr_adj", "team"],
+        ascending=[True, True, True],
+    )
+    board["conference_rank"] = (
+        conference_order.groupby("conf", sort=False).cumcount().add(1).sort_index()
+    )
 
     if mid_major_only:
         board = board[
@@ -408,6 +495,7 @@ def update_ftr_top20(
         .reset_index(drop=True)
     )
     board.insert(0, "rank", board.index + 1)
+    board.insert(3, "conference_rank", board.pop("conference_rank"))
     return board.head(top_n)
 
 
@@ -415,7 +503,7 @@ def build_ftr_boards(
     teams_df: pd.DataFrame,
     games_df: pd.DataFrame,
     top_n: int = 20,
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     full_board = update_ftr_top20(teams_df, games_df, top_n=len(teams_df))
     overall_top = full_board.head(top_n)
     mid_major_top = update_ftr_top20(
@@ -425,7 +513,10 @@ def build_ftr_boards(
         mid_major_only=True,
     )
     bottom = full_board.tail(top_n).iloc[::-1].copy()
-    return overall_top, mid_major_top, bottom
+    conference_rankings = full_board.sort_values(
+        ["conf", "conference_rank", "team"]
+    ).reset_index(drop=True)
+    return overall_top, mid_major_top, bottom, conference_rankings
 
 
 def write_static_site(
@@ -436,6 +527,9 @@ def write_static_site(
     output_path: Path = SITE_PATH,
     player_boards: tuple[pd.DataFrame, pd.DataFrame] | None = None,
     player_source_count: int | None = None,
+    *,
+    conference_rankings: pd.DataFrame,
+    has_previous_rankings: bool,
 ) -> None:
     if "date" in games_df and not games_df.empty:
         game_window = escape(f"{games_df['date'].min()} to {games_df['date'].max()}")
@@ -443,6 +537,16 @@ def write_static_site(
         game_window = "weekly results provided"
 
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    if has_previous_rankings:
+        rank_note = (
+            "Previous rank is from the last NET-based board. Positive movement means "
+            "a rise; negative movement means a fall. NR means not ranked on that board."
+        )
+    else:
+        rank_note = (
+            "First NET-based tracking update: previous rank is NR. The next update will "
+            "show movement from these rankings."
+        )
 
     def table_html(board: pd.DataFrame) -> str:
         return board.to_html(
@@ -481,6 +585,13 @@ def write_static_site(
       <div class="table-wrap">{table_html(mid_major_players)}</div>
         </section>
 """
+    conference_section = f"""
+    <section id="conferences">
+      <h2>Conference Rankings</h2>
+      <p class="meta">All teams ranked within their conference by adjusted FTR. Overall rank is also shown.</p>
+      <div class="table-wrap">{table_html(conference_rankings)}</div>
+    </section>
+"""
 
     page = f"""<!doctype html>
 <html lang="en">
@@ -513,11 +624,13 @@ def write_static_site(
   </header>
   <main>
     <p class="meta">Generated {generated_at} | H2H results: {game_window}</p>
+    <p class="meta">{rank_note}</p>
     <nav>
 {player_nav}
       <a href="#overall">Overall Top 20</a>
       <a href="#mid-major">Mid-Major Top 20</a>
       <a href="#bottom">Bottom 20</a>
+      <a href="#conferences">Conference Rankings</a>
     </nav>
 {player_sections}
     <section id="overall">
@@ -533,6 +646,7 @@ def write_static_site(
       <h2>Bottom 20</h2>
       <div class="table-wrap">{table_html(bottom)}</div>
     </section>
+{conference_section}
     <footer>
       Baseline averages Torvik adjusted net efficiency and NCAA NET rank, each
       normalized across Division I to a 0-25 scale. Lower scores are stronger.
@@ -551,7 +665,23 @@ def write_static_site(
 if __name__ == "__main__":
     teams_data = load_torvik_teams(TORVIK_CSV, NET_RANKINGS_HTML)
     past_week_games = load_games(GAMES_CSV)
-    overall_top, mid_major_top, bottom_20 = build_ftr_boards(teams_data, past_week_games)
+    overall_top, mid_major_top, bottom_20, conference_rankings = build_ftr_boards(
+        teams_data,
+        past_week_games,
+    )
+    previous_rankings = load_previous_board_ranks(SITE_PATH)
+    overall_top = add_rank_movement(
+        overall_top,
+        None if previous_rankings is None else previous_rankings["overall"],
+    )
+    mid_major_top = add_rank_movement(
+        mid_major_top,
+        None if previous_rankings is None else previous_rankings["mid-major"],
+    )
+    bottom_20 = add_rank_movement(
+        bottom_20,
+        None if previous_rankings is None else previous_rankings["bottom"],
+    )
     player_data = load_torvik_player_stats(PLAYER_STATS_HTML)
     overall_players, mid_major_players = build_torvik_player_boards(player_data)
     write_static_site(
@@ -561,6 +691,8 @@ if __name__ == "__main__":
         past_week_games,
         player_boards=(overall_players, mid_major_players),
         player_source_count=len(player_data),
+        conference_rankings=conference_rankings,
+        has_previous_rankings=previous_rankings is not None,
     )
 
     print("Overall Top 20")
