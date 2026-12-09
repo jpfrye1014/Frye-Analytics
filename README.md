@@ -50,6 +50,10 @@ highest scores: scores of 82+ are **Upset Alert**, 55–81.9 are
 **On the Fences**, and scores below 55 are **Safe... For Now**. The underdog win
 probability is a model estimate, not a betting line.
 
+The Dec 10–13, 2026 slate uses projected margins estimated from Torvik adjusted
+net efficiency and adjusted tempo, with a 3-point home-court adjustment. These
+are model estimates, not sportsbook spreads.
+
 The three Top 20 boards show the previous rank and movement from the last
 NET-based rankings page. The first update starts a new baseline, so previous
 rank is `NR`; later updates read the rankings from the existing `site/index.html`.

@@ -28,7 +28,7 @@
         <p>Lower adjusted FTR scores indicate stronger team standing. Higher Torvik PRPG! scores indicate stronger player standing.</p>
   </header>
   <main>
-    <p class="meta">Generated 2026-12-09 23:51 UTC | H2H results: 2026-11-28 to 2026-12-06</p>
+    <p class="meta">Generated 2026-12-09 23:58 UTC | H2H results: 2026-11-28 to 2026-12-06</p>
     <p class="meta">Previous rank is from the last NET-based board. Positive movement means a rise; negative movement means a fall. NR means not ranked on that board.</p>
     <nav>
       <a href="#player-overall">Player Top 20</a>
@@ -704,20 +704,431 @@
 
     <section id="upset-index">
       <h2>Frye Upset Index Top 30</h2>
-      <p class="meta">Upcoming games through Sunday, ranked by upset vulnerability. High Alert (82+) is Upset Alert; 55-81.9 is On the Fences; below 55 is Safe... For Now. Estimated underdog win probability is a model estimate, not a betting line.</p>
-<p class="meta">No scheduled games were found for this week. Add the upcoming matchup rows to games.csv to populate the index.</p>
+      <p class="meta">Upcoming games through Sunday, ranked by upset vulnerability. High Alert (82+) is Upset Alert; 55-81.9 is On the Fences; below 55 is Safe... For Now. Spread inputs for the Dec 10-13 slate are Torvik-based estimates, not sportsbook lines; underdog win percentages are model estimates.</p>
+
 
         <section id="upset-alert">
           <h3>Upset Alert</h3>
-          <div class="table-wrap"><p class="meta">No games currently fall in this category.</p></div>
+          <div class="table-wrap"><table class="dataframe ranking-table">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Date</th>
+      <th>Team A</th>
+      <th>Team B</th>
+      <th>FTR favorite</th>
+      <th>Underdog</th>
+      <th>Estimated spread (A)</th>
+      <th>A venue</th>
+      <th>FUI score</th>
+      <th>Underdog win estimate %</th>
+      <th>Score tier</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>2026-12-10</td>
+      <td>Iowa St.</td>
+      <td>Iowa</td>
+      <td>Iowa St.</td>
+      <td>Iowa</td>
+      <td>1.00</td>
+      <td>A</td>
+      <td>87.80</td>
+      <td>49.50</td>
+      <td>High Alert</td>
+    </tr>
+    <tr>
+      <td>2026-12-10</td>
+      <td>William &amp; Mary</td>
+      <td>Delaware</td>
+      <td>William &amp; Mary</td>
+      <td>Delaware</td>
+      <td>1.50</td>
+      <td>A</td>
+      <td>87.00</td>
+      <td>49.50</td>
+      <td>High Alert</td>
+    </tr>
+    <tr>
+      <td>2026-12-10</td>
+      <td>Loyola Chicago</td>
+      <td>Howard</td>
+      <td>Loyola Chicago</td>
+      <td>Howard</td>
+      <td>1.00</td>
+      <td>A</td>
+      <td>83.60</td>
+      <td>49.50</td>
+      <td>High Alert</td>
+    </tr>
+    <tr>
+      <td>2026-12-12</td>
+      <td>Kansas</td>
+      <td>Connecticut</td>
+      <td>Kansas</td>
+      <td>Connecticut</td>
+      <td>-1.50</td>
+      <td>A</td>
+      <td>83.50</td>
+      <td>49.50</td>
+      <td>High Alert</td>
+    </tr>
+    <tr>
+      <td>2026-12-10</td>
+      <td>Lamar</td>
+      <td>Portland</td>
+      <td>Lamar</td>
+      <td>Portland</td>
+      <td>1.00</td>
+      <td>A</td>
+      <td>83.10</td>
+      <td>49.50</td>
+      <td>High Alert</td>
+    </tr>
+  </tbody>
+</table></div>
         </section>
         <section id="on-the-fences">
           <h3>On the Fences</h3>
-          <div class="table-wrap"><p class="meta">No games currently fall in this category.</p></div>
+          <div class="table-wrap"><table class="dataframe ranking-table">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Date</th>
+      <th>Team A</th>
+      <th>Team B</th>
+      <th>FTR favorite</th>
+      <th>Underdog</th>
+      <th>Estimated spread (A)</th>
+      <th>A venue</th>
+      <th>FUI score</th>
+      <th>Underdog win estimate %</th>
+      <th>Score tier</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>2026-12-12</td>
+      <td>Miami FL</td>
+      <td>Texas</td>
+      <td>Miami FL</td>
+      <td>Texas</td>
+      <td>-2.00</td>
+      <td>N</td>
+      <td>81.90</td>
+      <td>48.00</td>
+      <td>Elevated</td>
+    </tr>
+    <tr>
+      <td>2026-12-13</td>
+      <td>Texas Tech</td>
+      <td>USC</td>
+      <td>Texas Tech</td>
+      <td>USC</td>
+      <td>-2.50</td>
+      <td>N</td>
+      <td>81.40</td>
+      <td>46.40</td>
+      <td>Elevated</td>
+    </tr>
+    <tr>
+      <td>2026-12-12</td>
+      <td>Louisville</td>
+      <td>Kentucky</td>
+      <td>Louisville</td>
+      <td>Kentucky</td>
+      <td>-3.50</td>
+      <td>A</td>
+      <td>80.60</td>
+      <td>43.00</td>
+      <td>Elevated</td>
+    </tr>
+    <tr>
+      <td>2026-12-11</td>
+      <td>Tennessee</td>
+      <td>Purdue</td>
+      <td>Tennessee</td>
+      <td>Purdue</td>
+      <td>-1.50</td>
+      <td>A</td>
+      <td>80.20</td>
+      <td>49.20</td>
+      <td>Elevated</td>
+    </tr>
+    <tr>
+      <td>2026-12-10</td>
+      <td>Cal St. Fullerton</td>
+      <td>Idaho St.</td>
+      <td>Cal St. Fullerton</td>
+      <td>Idaho St.</td>
+      <td>-2.00</td>
+      <td>A</td>
+      <td>80.00</td>
+      <td>47.60</td>
+      <td>Elevated</td>
+    </tr>
+    <tr>
+      <td>2026-12-12</td>
+      <td>Nebraska</td>
+      <td>Missouri</td>
+      <td>Nebraska</td>
+      <td>Missouri</td>
+      <td>-4.00</td>
+      <td>N</td>
+      <td>76.10</td>
+      <td>40.40</td>
+      <td>Elevated</td>
+    </tr>
+    <tr>
+      <td>2026-12-10</td>
+      <td>Air Force</td>
+      <td>Austin Peay</td>
+      <td>Air Force</td>
+      <td>Austin Peay</td>
+      <td>8.00</td>
+      <td>A</td>
+      <td>75.20</td>
+      <td>27.80</td>
+      <td>Elevated</td>
+    </tr>
+    <tr>
+      <td>2026-12-10</td>
+      <td>Coppin St.</td>
+      <td>Mount St. Mary's</td>
+      <td>Coppin St.</td>
+      <td>Mount St. Mary's</td>
+      <td>-3.00</td>
+      <td>H</td>
+      <td>73.00</td>
+      <td>42.70</td>
+      <td>Elevated</td>
+    </tr>
+    <tr>
+      <td>2026-12-12</td>
+      <td>St. John's</td>
+      <td>Alabama</td>
+      <td>St. John's</td>
+      <td>Alabama</td>
+      <td>-6.00</td>
+      <td>N</td>
+      <td>68.00</td>
+      <td>32.20</td>
+      <td>Moderate</td>
+    </tr>
+    <tr>
+      <td>2026-12-13</td>
+      <td>UCLA</td>
+      <td>Washington</td>
+      <td>UCLA</td>
+      <td>Washington</td>
+      <td>-7.00</td>
+      <td>A</td>
+      <td>66.20</td>
+      <td>28.60</td>
+      <td>Moderate</td>
+    </tr>
+    <tr>
+      <td>2026-12-13</td>
+      <td>Houston</td>
+      <td>LSU</td>
+      <td>Houston</td>
+      <td>LSU</td>
+      <td>-9.50</td>
+      <td>N</td>
+      <td>62.70</td>
+      <td>20.00</td>
+      <td>Moderate</td>
+    </tr>
+    <tr>
+      <td>2026-12-10</td>
+      <td>Merrimack</td>
+      <td>Vermont</td>
+      <td>Merrimack</td>
+      <td>Vermont</td>
+      <td>-5.50</td>
+      <td>H</td>
+      <td>62.20</td>
+      <td>32.20</td>
+      <td>Moderate</td>
+    </tr>
+    <tr>
+      <td>2026-12-10</td>
+      <td>St. Thomas</td>
+      <td>UNC Asheville</td>
+      <td>St. Thomas</td>
+      <td>UNC Asheville</td>
+      <td>-9.00</td>
+      <td>H</td>
+      <td>57.00</td>
+      <td>20.10</td>
+      <td>Moderate</td>
+    </tr>
+  </tbody>
+</table></div>
         </section>
         <section id="safe-for-now">
           <h3>Safe... For Now</h3>
-          <div class="table-wrap"><p class="meta">No games currently fall in this category.</p></div>
+          <div class="table-wrap"><table class="dataframe ranking-table">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Date</th>
+      <th>Team A</th>
+      <th>Team B</th>
+      <th>FTR favorite</th>
+      <th>Underdog</th>
+      <th>Estimated spread (A)</th>
+      <th>A venue</th>
+      <th>FUI score</th>
+      <th>Underdog win estimate %</th>
+      <th>Score tier</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>2026-12-12</td>
+      <td>Indiana</td>
+      <td>UCF</td>
+      <td>Indiana</td>
+      <td>UCF</td>
+      <td>-10.50</td>
+      <td>H</td>
+      <td>52.90</td>
+      <td>14.40</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>2026-12-10</td>
+      <td>Illinois St.</td>
+      <td>Long Beach St.</td>
+      <td>Illinois St.</td>
+      <td>Long Beach St.</td>
+      <td>-11.00</td>
+      <td>H</td>
+      <td>52.20</td>
+      <td>12.70</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>2026-12-10</td>
+      <td>Rice</td>
+      <td>Nicholls St.</td>
+      <td>Rice</td>
+      <td>Nicholls St.</td>
+      <td>-11.50</td>
+      <td>H</td>
+      <td>43.80</td>
+      <td>9.00</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>2026-12-10</td>
+      <td>McNeese St.</td>
+      <td>Southern Miss</td>
+      <td>McNeese St.</td>
+      <td>Southern Miss</td>
+      <td>-13.00</td>
+      <td>H</td>
+      <td>42.80</td>
+      <td>4.10</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>2026-12-10</td>
+      <td>Fordham</td>
+      <td>Bryant</td>
+      <td>Fordham</td>
+      <td>Bryant</td>
+      <td>-14.00</td>
+      <td>H</td>
+      <td>41.40</td>
+      <td>4.00</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>2026-12-12</td>
+      <td>Florida</td>
+      <td>Georgia Tech</td>
+      <td>Florida</td>
+      <td>Georgia Tech</td>
+      <td>-19.00</td>
+      <td>N</td>
+      <td>33.80</td>
+      <td>4.00</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>2026-12-12</td>
+      <td>Arizona</td>
+      <td>Tennessee Tech</td>
+      <td>Arizona</td>
+      <td>Tennessee Tech</td>
+      <td>-20.50</td>
+      <td>H</td>
+      <td>32.50</td>
+      <td>4.00</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>2026-12-12</td>
+      <td>BYU</td>
+      <td>Cal St. Fullerton</td>
+      <td>BYU</td>
+      <td>Cal St. Fullerton</td>
+      <td>-20.50</td>
+      <td>H</td>
+      <td>28.80</td>
+      <td>4.00</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>2026-12-10</td>
+      <td>California</td>
+      <td>Southeastern Louisiana</td>
+      <td>California</td>
+      <td>Southeastern Louisiana</td>
+      <td>-17.50</td>
+      <td>H</td>
+      <td>28.60</td>
+      <td>4.00</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>2026-12-12</td>
+      <td>Illinois</td>
+      <td>Penn St.</td>
+      <td>Illinois</td>
+      <td>Penn St.</td>
+      <td>-21.50</td>
+      <td>H</td>
+      <td>28.50</td>
+      <td>4.00</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>2026-12-13</td>
+      <td>Virginia</td>
+      <td>Western Carolina</td>
+      <td>Virginia</td>
+      <td>Western Carolina</td>
+      <td>-23.00</td>
+      <td>H</td>
+      <td>24.10</td>
+      <td>4.00</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>2026-12-12</td>
+      <td>Michigan St.</td>
+      <td>Merrimack</td>
+      <td>Michigan St.</td>
+      <td>Merrimack</td>
+      <td>-20.50</td>
+      <td>H</td>
+      <td>24.00</td>
+      <td>4.00</td>
+      <td>Low</td>
+    </tr>
+  </tbody>
+</table></div>
         </section>
     </section>
 

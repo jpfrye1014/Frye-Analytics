@@ -751,7 +751,20 @@ def write_static_site(
                         "dog_win_prob_est",
                         "upset_tier",
                     ]
-                ]
+                ].rename(
+                    columns={
+                        "date": "Date",
+                        "team_a": "Team A",
+                        "team_b": "Team B",
+                        "favorite": "FTR favorite",
+                        "underdog": "Underdog",
+                        "spread_a": "Estimated spread (A)",
+                        "venue": "A venue",
+                        "fui_score": "FUI score",
+                        "dog_win_prob_est": "Underdog win estimate %",
+                        "upset_tier": "Score tier",
+                    }
+                )
             )
             if not group_games.empty
             else '<p class="meta">No games currently fall in this category.</p>'
@@ -774,7 +787,7 @@ def write_static_site(
     upset_section = f"""
     <section id="upset-index">
       <h2>Frye Upset Index Top 30</h2>
-      <p class="meta">Upcoming games through Sunday, ranked by upset vulnerability. High Alert (82+) is Upset Alert; 55-81.9 is On the Fences; below 55 is Safe... For Now. Estimated underdog win probability is a model estimate, not a betting line.</p>
+      <p class="meta">Upcoming games through Sunday, ranked by upset vulnerability. High Alert (82+) is Upset Alert; 55-81.9 is On the Fences; below 55 is Safe... For Now. Spread inputs for the Dec 10-13 slate are Torvik-based estimates, not sportsbook lines; underdog win percentages are model estimates.</p>
 {upset_note}
 {upset_sections_html}
     </section>
