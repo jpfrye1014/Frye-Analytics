@@ -23,7 +23,11 @@ python ftr_rankings.py
    H2H window. Use one row per team result, with `date`, `team`, `opponent`,
    `won`, `margin`, and `venue` columns. Enter `True` or `False` for `won`,
    the absolute point margin, and `H`, `A`, or `N` for venue. Team names should
-   match Torvik's names when available.
+   match Torvik's names when available. For the Frye Upset Index, add upcoming
+   matchups through Sunday as separate rows: leave the result columns blank and
+   fill `date`, `team_a`, `team_b`, `spread_a`, and `venue`. `spread_a` is the
+   projected margin from team A's perspective (for example, `-4.5` means team A
+   is favored by 4.5). `volatility_idx` is optional and defaults to `0.50`.
 4. Run:
 
    ```sh
@@ -38,6 +42,13 @@ full conference ranking table. Teams are ranked within each conference by
 adjusted FTR. The mid-major board excludes ACC, Big Ten, Big 12, Big East,
 Pac-12, and SEC teams, plus the explicitly excluded programs in
 `ftr_rankings.py`. Each run also regenerates `site/index.html`.
+
+The Frye Upset Index tab scores scheduled games using adjusted FTR closeness,
+spread tightness, venue, and optional volatility. The initial midweek slate
+starts tomorrow; Monday updates cover Monday through Sunday. It displays the 30
+highest scores: scores of 82+ are **Upset Alert**, 55–81.9 are
+**On the Fences**, and scores below 55 are **Safe... For Now**. The underdog win
+probability is a model estimate, not a betting line.
 
 The three Top 20 boards show the previous rank and movement from the last
 NET-based rankings page. The first update starts a new baseline, so previous

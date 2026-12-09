@@ -1,1 +1,1 @@
-date,team,opponent,won,margin,venue
+date,team,opponent,won,margin,venue,team_a,team_b,spread_a,volatility_idx

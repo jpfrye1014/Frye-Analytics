@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -405,20 +405,31 @@ def load_torvik_teams(
 
 
 def load_games(csv_path: str | Path) -> pd.DataFrame:
-    """Load game results with one row per team result."""
+    """Load completed game results, ignoring schedule-only rows."""
     games = pd.read_csv(csv_path)
     required = {"team", "opponent", "won", "margin", "venue"}
     missing = required - set(games.columns)
     if missing:
         raise ValueError(f"{csv_path} is missing required columns: {', '.join(sorted(missing))}")
-    if games.empty:
+    result_columns = ["team", "opponent", "won", "margin"]
+    has_any_result = games[result_columns].notna().any(axis=1)
+    has_all_results = games[result_columns].notna().all(axis=1)
+    if (has_any_result & ~has_all_results).any():
+        raise ValueError(f"{csv_path} contains incomplete completed-game rows")
+    results = games.loc[has_all_results].copy()
+    has_schedule_rows = {"team_a", "team_b", "spread_a"}.issubset(games.columns) and (
+        games[["team_a", "team_b", "spread_a"]].notna().all(axis=1).any()
+    )
+    if results.empty and not has_schedule_rows:
         raise ValueError(f"{csv_path} contains no game rows; add results from the weekly H2H window")
-    if games[list(required)].isna().any().any():
+    if results.empty:
+        return pd.DataFrame(columns=["team", "opponent", "won", "margin", "venue"])
+    if results[list(required)].isna().any().any():
         raise ValueError(f"{csv_path} contains missing game values")
 
-    games["team"] = games["team"].astype(str).str.strip()
-    games["opponent"] = games["opponent"].astype(str).str.strip()
-    if games["team"].eq("").any() or games["opponent"].eq("").any():
+    results["team"] = results["team"].astype(str).str.strip()
+    results["opponent"] = results["opponent"].astype(str).str.strip()
+    if results["team"].eq("").any() or results["opponent"].eq("").any():
         raise ValueError(f"{csv_path} contains blank team names")
 
     def parse_result(value: object) -> bool:
@@ -429,18 +440,144 @@ def load_games(csv_path: str | Path) -> pd.DataFrame:
             return False
         raise ValueError(f"Unrecognized game result: {value!r}; use True/False or W/L")
 
-    games["won"] = games["won"].map(parse_result)
-    margins = pd.to_numeric(games["margin"], errors="raise")
+    results["won"] = results["won"].map(parse_result)
+    margins = pd.to_numeric(results["margin"], errors="raise")
     if (margins % 1 != 0).any():
         raise ValueError(f"{csv_path} margins must be whole numbers")
-    games["margin"] = margins.astype(int)
-    games["venue"] = games["venue"].astype(str).str.strip().str.upper()
-    invalid_venues = set(games["venue"]) - {"H", "A", "N"}
+    results["margin"] = margins.astype(int)
+    results["venue"] = results["venue"].astype(str).str.strip().str.upper()
+    invalid_venues = set(results["venue"]) - {"H", "A", "N"}
     if invalid_venues:
         raise ValueError(
             f"{csv_path} has invalid venues: {', '.join(sorted(invalid_venues))}; use H, A, or N"
         )
-    return games
+    return results
+
+
+def load_scheduled_games(csv_path: str | Path) -> pd.DataFrame:
+    """Load scheduled matchups from optional schedule columns in the games CSV."""
+    games = pd.read_csv(csv_path)
+    schedule_columns = {"date", "team_a", "team_b", "spread_a", "venue"}
+    schedule_identity_columns = {"team_a", "team_b", "spread_a"}
+    present_identity_columns = schedule_identity_columns.intersection(games.columns)
+    if not present_identity_columns:
+        return pd.DataFrame(columns=sorted(schedule_columns))
+    missing = schedule_columns - set(games.columns)
+    if missing:
+        raise ValueError(
+            f"{csv_path} is missing schedule columns: {', '.join(sorted(missing))}"
+        )
+
+    scheduled = games.loc[games["team_a"].notna() | games["team_b"].notna()].copy()
+    if scheduled.empty:
+        return pd.DataFrame(columns=[*sorted(schedule_columns), "volatility_idx"])
+    if scheduled[list(schedule_columns)].isna().any().any():
+        raise ValueError(f"{csv_path} contains incomplete scheduled-game rows")
+    scheduled["date"] = pd.to_datetime(scheduled["date"], errors="raise").dt.date
+    scheduled["team_a"] = scheduled["team_a"].astype(str).str.strip()
+    scheduled["team_b"] = scheduled["team_b"].astype(str).str.strip()
+    if scheduled["team_a"].eq("").any() or scheduled["team_b"].eq("").any():
+        raise ValueError(f"{csv_path} contains blank scheduled team names")
+    scheduled["spread_a"] = pd.to_numeric(scheduled["spread_a"], errors="raise")
+    scheduled["venue"] = scheduled["venue"].astype(str).str.strip().str.upper()
+    invalid_venues = set(scheduled["venue"]) - {"H", "A", "N"}
+    if invalid_venues:
+        raise ValueError(
+            f"{csv_path} has invalid schedule venues: {', '.join(sorted(invalid_venues))}; "
+            "use H, A, or N"
+        )
+    if "volatility_idx" not in scheduled:
+        scheduled["volatility_idx"] = 0.50
+    else:
+        scheduled["volatility_idx"] = pd.to_numeric(
+            scheduled["volatility_idx"].fillna(0.50), errors="raise"
+        )
+    return scheduled
+
+
+def compute_frye_upset_index(games_df: pd.DataFrame) -> pd.DataFrame:
+    """Score matchups for upset vulnerability using current adjusted FTR ratings."""
+    required = {"team_a", "team_b", "ftr_a", "ftr_b", "spread_a", "venue"}
+    missing = required - set(games_df.columns)
+    if missing:
+        raise ValueError(f"Frye Upset Index input is missing: {', '.join(sorted(missing))}")
+    if games_df.empty:
+        return games_df.copy()
+
+    df = games_df.copy()
+    if "volatility_idx" not in df:
+        df["volatility_idx"] = 0.50
+    for column in ("ftr_a", "ftr_b", "spread_a", "volatility_idx"):
+        df[column] = pd.to_numeric(df[column], errors="raise")
+
+    ftr_gap = np.abs(df["ftr_b"] - df["ftr_a"])
+    abs_spread = np.abs(df["spread_a"])
+    vol = df["volatility_idx"].clip(0.0, 1.0)
+    rating_closeness = np.clip(100.0 - (ftr_gap * 4.2), 5.0, 99.0)
+    spread_tightness = np.clip(100.0 - (abs_spread * 4.5), 5.0, 99.0)
+    venue_weight = df["venue"].str.upper().map(
+        {"A": 8.0 * ROAD_WIN_MULTIPLIER, "N": 7.5, "H": 2.5}
+    ).fillna(5.0)
+    volatility_shift = (vol - 0.50) * 24.0
+    raw_fui = (
+        0.35 * rating_closeness
+        + 0.40 * spread_tightness
+        + 0.15 * (venue_weight * 10.0)
+        + volatility_shift
+    )
+
+    df["favorite"] = np.where(df["ftr_a"] <= df["ftr_b"], df["team_a"], df["team_b"])
+    df["underdog"] = np.where(df["ftr_a"] <= df["ftr_b"], df["team_b"], df["team_a"])
+    df["fui_score"] = np.clip(raw_fui, 1.0, 99.9).round(1)
+    df["dog_win_prob_est"] = np.clip(
+        50.0 - (abs_spread * 3.1) + ((df["fui_score"] - 65.0) * 0.25),
+        4.0,
+        49.5,
+    ).round(1)
+    df["upset_tier"] = pd.cut(
+        df["fui_score"],
+        bins=[-1.0, 55.0, 72.0, 82.0, 100.0],
+        labels=["Low", "Moderate", "Elevated", "High Alert"],
+    )
+    df["upset_group"] = np.select(
+        [df["fui_score"] >= 82.0, df["fui_score"] >= 55.0],
+        ["Upset Alert", "On the Fences"],
+        default="Safe... For Now",
+    )
+    return df.sort_values("fui_score", ascending=False).reset_index(drop=True).head(30)
+
+
+def build_weekly_upset_board(
+    scheduled_games: pd.DataFrame,
+    teams_df: pd.DataFrame,
+    reference_date: date | None = None,
+) -> pd.DataFrame:
+    """Score future matchups through Sunday of the current week."""
+    if scheduled_games.empty:
+        return scheduled_games.copy()
+    today = reference_date or datetime.now().astimezone().date()
+    window_start = today if today.weekday() == 0 else today + timedelta(days=1)
+    sunday = today + timedelta(days=6 - today.weekday())
+    upcoming = scheduled_games[
+        (scheduled_games["date"] >= window_start)
+        & (scheduled_games["date"] <= sunday)
+    ].copy()
+    if upcoming.empty:
+        return upcoming
+
+    ratings = dict(zip(teams_df["team"], teams_df["ftr_adj"]))
+    upcoming["ftr_a"] = upcoming["team_a"].map(ratings)
+    upcoming["ftr_b"] = upcoming["team_b"].map(ratings)
+    missing_teams = sorted(
+        set(upcoming.loc[upcoming["ftr_a"].isna(), "team_a"])
+        | set(upcoming.loc[upcoming["ftr_b"].isna(), "team_b"])
+    )
+    if missing_teams:
+        raise ValueError(
+            "No adjusted FTR rating found for scheduled team(s): "
+            + ", ".join(missing_teams)
+        )
+    return compute_frye_upset_index(upcoming)
 
 
 def update_ftr_top20(
@@ -530,6 +667,7 @@ def write_static_site(
     *,
     conference_rankings: pd.DataFrame,
     has_previous_rankings: bool,
+    upset_games: pd.DataFrame | None = None,
 ) -> None:
     if "date" in games_df and not games_df.empty:
         game_window = escape(f"{games_df['date'].min()} to {games_df['date'].max()}")
@@ -585,6 +723,62 @@ def write_static_site(
       <div class="table-wrap">{table_html(mid_major_players)}</div>
         </section>
 """
+    upset_groups = (
+        ("upset-alert", "Upset Alert"),
+        ("on-the-fences", "On the Fences"),
+        ("safe-for-now", "Safe... For Now"),
+    )
+    upset_nav = '      <a href="#upset-index">Frye Upset Index Top 30</a>'
+    upset_sections = []
+    for section_id, group_name in upset_groups:
+        group_games = (
+            upset_games[upset_games["upset_group"] == group_name]
+            if upset_games is not None and not upset_games.empty
+            else pd.DataFrame()
+        )
+        content = (
+            table_html(
+                group_games[
+                    [
+                        "date",
+                        "team_a",
+                        "team_b",
+                        "favorite",
+                        "underdog",
+                        "spread_a",
+                        "venue",
+                        "fui_score",
+                        "dog_win_prob_est",
+                        "upset_tier",
+                    ]
+                ]
+            )
+            if not group_games.empty
+            else '<p class="meta">No games currently fall in this category.</p>'
+        )
+        upset_sections.append(
+            f"""
+        <section id="{section_id}">
+          <h3>{group_name}</h3>
+          <div class="table-wrap">{content}</div>
+        </section>"""
+        )
+    upset_sections_html = "".join(upset_sections)
+    if upset_games is None or upset_games.empty:
+        upset_note = (
+            '<p class="meta">No scheduled games were found for this week. Add the '
+            "upcoming matchup rows to games.csv to populate the index.</p>"
+        )
+    else:
+        upset_note = ""
+    upset_section = f"""
+    <section id="upset-index">
+      <h2>Frye Upset Index Top 30</h2>
+      <p class="meta">Upcoming games through Sunday, ranked by upset vulnerability. High Alert (82+) is Upset Alert; 55-81.9 is On the Fences; below 55 is Safe... For Now. Estimated underdog win probability is a model estimate, not a betting line.</p>
+{upset_note}
+{upset_sections_html}
+    </section>
+"""
     conference_section = f"""
     <section id="conferences">
       <h2>Conference Rankings</h2>
@@ -627,12 +821,14 @@ def write_static_site(
     <p class="meta">{rank_note}</p>
     <nav>
 {player_nav}
+{upset_nav}
       <a href="#overall">Overall Top 20</a>
       <a href="#mid-major">Mid-Major Top 20</a>
       <a href="#bottom">Bottom 20</a>
       <a href="#conferences">Conference Rankings</a>
     </nav>
 {player_sections}
+{upset_section}
     <section id="overall">
       <h2>Overall Top 20</h2>
       <div class="table-wrap">{table_html(overall_top)}</div>
@@ -665,6 +861,7 @@ def write_static_site(
 if __name__ == "__main__":
     teams_data = load_torvik_teams(TORVIK_CSV, NET_RANKINGS_HTML)
     past_week_games = load_games(GAMES_CSV)
+    scheduled_games = load_scheduled_games(GAMES_CSV)
     overall_top, mid_major_top, bottom_20, conference_rankings = build_ftr_boards(
         teams_data,
         past_week_games,
@@ -684,6 +881,7 @@ if __name__ == "__main__":
     )
     player_data = load_torvik_player_stats(PLAYER_STATS_HTML)
     overall_players, mid_major_players = build_torvik_player_boards(player_data)
+    upset_games = build_weekly_upset_board(scheduled_games, conference_rankings)
     write_static_site(
         overall_top,
         mid_major_top,
@@ -693,6 +891,7 @@ if __name__ == "__main__":
         player_source_count=len(player_data),
         conference_rankings=conference_rankings,
         has_previous_rankings=previous_rankings is not None,
+        upset_games=upset_games,
     )
 
     print("Overall Top 20")

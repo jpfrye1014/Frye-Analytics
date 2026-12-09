@@ -6,7 +6,11 @@ import pandas as pd
 
 from ftr_rankings import (
     add_rank_movement,
+    build_weekly_upset_board,
+    compute_frye_upset_index,
+    load_games,
     load_previous_board_ranks,
+    load_scheduled_games,
     load_torvik_teams,
     update_ftr_top20,
 )
@@ -131,6 +135,144 @@ class RankingHistoryTests(unittest.TestCase):
         self.assertEqual(board.loc["Alpha", "conference_rank"], 2)
         self.assertEqual(board.loc["Beta", "conference_rank"], 1)
         self.assertEqual(board.loc["Gamma", "conference_rank"], 1)
+
+
+class FryeUpsetIndexTests(unittest.TestCase):
+    def test_ranks_top_30_and_groups_games_by_index_score(self) -> None:
+        games = pd.DataFrame(
+            [
+                {
+                    "team_a": "Alpha",
+                    "team_b": "Beta",
+                    "ftr_a": 1.0,
+                    "ftr_b": 1.0,
+                    "spread_a": 0.0,
+                    "venue": "A",
+                    "volatility_idx": 1.0,
+                },
+                {
+                    "team_a": "Gamma",
+                    "team_b": "Delta",
+                    "ftr_a": 0.0,
+                    "ftr_b": 10.0,
+                    "spread_a": 5.0,
+                    "venue": "H",
+                    "volatility_idx": 0.5,
+                },
+                {
+                    "team_a": "Epsilon",
+                    "team_b": "Zeta",
+                    "ftr_a": 0.0,
+                    "ftr_b": 20.0,
+                    "spread_a": 20.0,
+                    "venue": "H",
+                    "volatility_idx": 0.5,
+                },
+            ]
+        )
+
+        board = compute_frye_upset_index(games)
+
+        self.assertEqual(board["team_a"].tolist(), ["Alpha", "Gamma", "Epsilon"])
+        self.assertEqual(
+            board["upset_group"].tolist(),
+            ["Upset Alert", "On the Fences", "Safe... For Now"],
+        )
+        self.assertEqual(board.loc[0, "favorite"], "Alpha")
+        self.assertEqual(board.loc[0, "fui_score"], 99.9)
+        self.assertEqual(len(compute_frye_upset_index(pd.concat([games] * 11))), 30)
+
+    def test_weekly_board_starts_tomorrow_except_on_monday(self) -> None:
+        scheduled = pd.DataFrame(
+            [
+                {
+                    "date": pd.Timestamp("2026-12-09").date(),
+                    "team_a": "Alpha",
+                    "team_b": "Beta",
+                    "spread_a": -1.0,
+                    "venue": "N",
+                    "volatility_idx": 0.5,
+                },
+                {
+                    "date": pd.Timestamp("2026-12-10").date(),
+                    "team_a": "Alpha",
+                    "team_b": "Beta",
+                    "spread_a": -1.0,
+                    "venue": "N",
+                    "volatility_idx": 0.5,
+                },
+                {
+                    "date": pd.Timestamp("2026-12-14").date(),
+                    "team_a": "Alpha",
+                    "team_b": "Beta",
+                    "spread_a": -1.0,
+                    "venue": "N",
+                    "volatility_idx": 0.5,
+                },
+            ]
+        )
+        teams = pd.DataFrame(
+            [
+                {"team": "Alpha", "ftr_adj": 1.0},
+                {"team": "Beta", "ftr_adj": 2.0},
+            ]
+        )
+
+        board = build_weekly_upset_board(
+            scheduled,
+            teams,
+            reference_date=pd.Timestamp("2026-12-09").date(),
+        )
+
+        self.assertEqual(board["date"].tolist(), [pd.Timestamp("2026-12-10").date()])
+        monday_board = build_weekly_upset_board(
+            scheduled,
+            teams,
+            reference_date=pd.Timestamp("2026-12-07").date(),
+        )
+        self.assertEqual(
+            monday_board["date"].tolist(),
+            [pd.Timestamp("2026-12-09").date(), pd.Timestamp("2026-12-10").date()],
+        )
+
+    def test_loaders_separate_completed_results_and_scheduled_games(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "games.csv"
+            pd.DataFrame(
+                [
+                    {
+                        "date": "2026-12-06",
+                        "team": "Alpha",
+                        "opponent": "Beta",
+                        "won": True,
+                        "margin": 3,
+                        "venue": "H",
+                        "team_a": None,
+                        "team_b": None,
+                        "spread_a": None,
+                        "volatility_idx": None,
+                    },
+                    {
+                        "date": "2026-12-10",
+                        "team": None,
+                        "opponent": None,
+                        "won": None,
+                        "margin": None,
+                        "venue": "A",
+                        "team_a": "Alpha",
+                        "team_b": "Beta",
+                        "spread_a": -2.5,
+                        "volatility_idx": None,
+                    },
+                ]
+            ).to_csv(path, index=False)
+
+            results = load_games(path)
+            scheduled = load_scheduled_games(path)
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(len(scheduled), 1)
+        self.assertEqual(scheduled.iloc[0]["volatility_idx"], 0.5)
 
 
 if __name__ == "__main__":
