@@ -2,6 +2,7 @@ from datetime import date, datetime, timedelta, timezone
 from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -555,12 +556,10 @@ def build_weekly_upset_board(
     """Score future matchups through Sunday of the current week."""
     if scheduled_games.empty:
         return scheduled_games.copy()
-    today = reference_date or datetime.now().astimezone().date()
-    window_start = today if today.weekday() == 0 else today + timedelta(days=1)
+    today = reference_date or datetime.now(ZoneInfo("America/New_York")).date()
     sunday = today + timedelta(days=6 - today.weekday())
     upcoming = scheduled_games[
-        (scheduled_games["date"] >= window_start)
-        & (scheduled_games["date"] <= sunday)
+        (scheduled_games["date"] >= today) & (scheduled_games["date"] <= sunday)
     ].copy()
     if upcoming.empty:
         return upcoming

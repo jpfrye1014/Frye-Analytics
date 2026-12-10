@@ -45,8 +45,9 @@ Pac-12, and SEC teams, plus the explicitly excluded programs in
 
 The Frye Upset Index tab scores scheduled games using adjusted FTR closeness,
 spread tightness, venue, and optional volatility. The initial midweek slate
-starts tomorrow; Monday updates cover Monday through Sunday. It displays the 30
-highest scores: scores of 82+ are **Upset Alert**, 55–81.9 are
+includes games scheduled for today through Sunday in Eastern Time; Monday
+updates cover the full Monday–Sunday week. It displays the 30 highest scores:
+scores of 82+ are **Upset Alert**, 55–81.9 are
 **On the Fences**, and scores below 55 are **Safe... For Now**. The underdog win
 probability is a model estimate, not a betting line.
 

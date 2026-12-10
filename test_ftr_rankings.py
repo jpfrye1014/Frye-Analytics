@@ -182,7 +182,7 @@ class FryeUpsetIndexTests(unittest.TestCase):
         self.assertEqual(board.loc[0, "fui_score"], 99.9)
         self.assertEqual(len(compute_frye_upset_index(pd.concat([games] * 11))), 30)
 
-    def test_weekly_board_starts_tomorrow_except_on_monday(self) -> None:
+    def test_weekly_board_includes_games_today_through_sunday(self) -> None:
         scheduled = pd.DataFrame(
             [
                 {
@@ -224,7 +224,10 @@ class FryeUpsetIndexTests(unittest.TestCase):
             reference_date=pd.Timestamp("2026-12-09").date(),
         )
 
-        self.assertEqual(board["date"].tolist(), [pd.Timestamp("2026-12-10").date()])
+        self.assertEqual(
+            board["date"].tolist(),
+            [pd.Timestamp("2026-12-09").date(), pd.Timestamp("2026-12-10").date()],
+        )
         monday_board = build_weekly_upset_board(
             scheduled,
             teams,
