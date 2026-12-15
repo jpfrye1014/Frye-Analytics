@@ -238,6 +238,43 @@ class FryeUpsetIndexTests(unittest.TestCase):
             [pd.Timestamp("2026-12-09").date(), pd.Timestamp("2026-12-10").date()],
         )
 
+    def test_weekly_board_honors_explicit_seven_day_window(self) -> None:
+        scheduled = pd.DataFrame(
+            [
+                {
+                    "date": pd.Timestamp(f"2026-12-{day}").date(),
+                    "team_a": "Alpha",
+                    "team_b": "Beta",
+                    "spread_a": -1.0,
+                    "venue": "N",
+                    "volatility_idx": 0.5,
+                }
+                for day in ("15", "20", "21")
+            ]
+        )
+        teams = pd.DataFrame(
+            [
+                {"team": "Alpha", "ftr_adj": 1.0},
+                {"team": "Beta", "ftr_adj": 2.0},
+            ]
+        )
+
+        board = build_weekly_upset_board(
+            scheduled,
+            teams,
+            reference_date=pd.Timestamp("2026-12-14").date(),
+            window_end=pd.Timestamp("2026-12-21").date(),
+        )
+
+        self.assertEqual(
+            board["date"].tolist(),
+            [
+                pd.Timestamp("2026-12-15").date(),
+                pd.Timestamp("2026-12-20").date(),
+                pd.Timestamp("2026-12-21").date(),
+            ],
+        )
+
     def test_loaders_separate_completed_results_and_scheduled_games(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "games.csv"

@@ -50,10 +50,14 @@ updates cover the full Monday–Sunday week. It displays the 30 highest scores:
 scores of 82+ are **Upset Alert**, 55–81.9 are
 **On the Fences**, and scores below 55 are **Safe... For Now**. The underdog win
 probability is a model estimate, not a betting line.
+The schedule input may define a custom window of up to seven days; the board
+uses the last scheduled date as its end date, allowing ranges such as Tuesday
+through Monday.
 
-The Dec 10–13, 2026 slate uses projected margins estimated from Torvik adjusted
-net efficiency and adjusted tempo, with a 3-point home-court adjustment. These
-are model estimates, not sportsbook spreads.
+Projected margins use the Torvik adjusted-net-efficiency difference multiplied
+by the matchup's average adjusted tempo, plus a 3-point home-court adjustment.
+They are model estimates, not sportsbook spreads. Games against non-Division I
+opponents are omitted because those opponents have no Torvik rating.
 
 The three Top 20 boards show the previous rank and movement from the last
 NET-based rankings page. The first update starts a new baseline, so previous

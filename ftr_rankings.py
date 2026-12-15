@@ -552,15 +552,23 @@ def build_weekly_upset_board(
     scheduled_games: pd.DataFrame,
     teams_df: pd.DataFrame,
     reference_date: date | None = None,
+    window_end: date | None = None,
 ) -> pd.DataFrame:
-    """Score future matchups through Sunday of the current week."""
+    """Score future matchups through Sunday or an explicit seven-day window."""
     if scheduled_games.empty:
         return scheduled_games.copy()
     today = reference_date or datetime.now(ZoneInfo("America/New_York")).date()
     sunday = today + timedelta(days=6 - today.weekday())
-    upcoming = scheduled_games[
-        (scheduled_games["date"] >= today) & (scheduled_games["date"] <= sunday)
-    ].copy()
+    future_games = scheduled_games[scheduled_games["date"] >= today].copy()
+    if future_games.empty:
+        return future_games
+    end_date = window_end or sunday
+    start_date = future_games["date"].min()
+    if end_date < start_date:
+        return future_games.iloc[0:0].copy()
+    if (end_date - start_date).days > 6:
+        raise ValueError("The scheduled upset-index window cannot exceed seven days")
+    upcoming = future_games[future_games["date"] <= end_date].copy()
     if upcoming.empty:
         return upcoming
 
@@ -778,7 +786,7 @@ def write_static_site(
     upset_sections_html = "".join(upset_sections)
     if upset_games is None or upset_games.empty:
         upset_note = (
-            '<p class="meta">No scheduled games were found for this week. Add the '
+            '<p class="meta">No scheduled games were found in the selected window. Add the '
             "upcoming matchup rows to games.csv to populate the index.</p>"
         )
     else:
@@ -786,7 +794,7 @@ def write_static_site(
     upset_section = f"""
     <section id="upset-index">
       <h2>Frye Upset Index Top 30</h2>
-      <p class="meta">Upcoming games through Sunday, ranked by upset vulnerability. High Alert (82+) is Upset Alert; 55-81.9 is On the Fences; below 55 is Safe... For Now. Spread inputs for the Dec 10-13 slate are Torvik-based estimates, not sportsbook lines; underdog win percentages are model estimates.</p>
+      <p class="meta">Upcoming matchups with Torvik ratings, ranked by upset vulnerability. Scores of 82+ are Upset Alert; 55-81.9 are On the Fences; below 55 are Safe... For Now. Projected spreads use Torvik adjusted efficiency and tempo with a 3-point home-court adjustment; they are not sportsbook lines. Underdog win percentages are model estimates.</p>
 {upset_note}
 {upset_sections_html}
     </section>
@@ -893,7 +901,14 @@ if __name__ == "__main__":
     )
     player_data = load_torvik_player_stats(PLAYER_STATS_HTML)
     overall_players, mid_major_players = build_torvik_player_boards(player_data)
-    upset_games = build_weekly_upset_board(scheduled_games, conference_rankings)
+    schedule_end = (
+        scheduled_games["date"].max() if not scheduled_games.empty else None
+    )
+    upset_games = build_weekly_upset_board(
+        scheduled_games,
+        conference_rankings,
+        window_end=schedule_end,
+    )
     write_static_site(
         overall_top,
         mid_major_top,
