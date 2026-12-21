@@ -14,6 +14,7 @@ TORVIK_CSV = Path(__file__).with_name("2027_team_results.csv")
 NET_RANKINGS_HTML = Path(__file__).with_name("2027_net_rankings.html")
 GAMES_CSV = Path(__file__).with_name("games.csv")
 SITE_PATH = Path(__file__).with_name("site") / "index.html"
+MESSAGE_BOARD_URL = "https://github.com/jpfrye1014/Frye-Analytics/issues"
 VISITOR_BADGE_URL = (
     "https://visitor-badge.laobi.icu/badge?page_id=jpfrye1014.Frye-Analytics"
     "&amp;left_text=visitors&amp;left_color=555&amp;right_color=3a8d52"
@@ -799,7 +800,10 @@ def write_static_site(
     .curated-table th:last-child, .curated-table td:last-child {{ text-align: center; }}
     footer {{ margin-top: 2rem; color: #536176; font-size: 0.9rem; }}
     .site-counter {{ display: flex; justify-content: center; margin-top: 1rem; }}
+    .site-counter {{ align-items: center; flex-wrap: wrap; gap: 0.75rem; }}
     .site-counter img {{ display: block; width: auto; height: 20px; }}
+    .share-control {{ display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }}
+    .share-control button {{ padding: 0.3rem 0.55rem; border: 1px solid #536176; border-radius: 4px; background: white; color: #172033; font: inherit; cursor: pointer; }}
   </style>
 </head>
 <body>
@@ -811,7 +815,6 @@ def write_static_site(
     <p class="meta">Generated {generated_at} | H2H results: {game_window}</p>
     <p class="meta">{rank_note}</p>
     <nav>
-            <a href="https://github.com/jpfrye1014/Frye-Analytics/issues">Message Board</a>
         <a href="#josh-frye-top-10">Josh Frye Top 10</a>
 {upset_nav}
     <a href="#overall">Overall Top 20</a>
@@ -841,9 +844,71 @@ def write_static_site(
             Head-to-head adjustments use the weekly game results supplied to the model.
             <p class="site-counter">
                 <img src="{VISITOR_BADGE_URL}" alt="Total site visits" width="100" height="20" referrerpolicy="no-referrer">
+                <span class="share-control">
+                    <button id="share-message-board" type="button">Share Message Board</button>
+                    <span id="message-board-share-count" aria-live="polite">0 shares on this device</span>
+                </span>
             </p>
     </footer>
   </main>
+    <script>
+        (() => {{
+            const messageBoardUrl = "{MESSAGE_BOARD_URL}";
+            const storageKey = "frye-message-board-shares";
+            const shareButton = document.getElementById("share-message-board");
+            const shareCount = document.getElementById("message-board-share-count");
+            let shareTotal = 0;
+
+            try {{
+                const storedCount = Number(window.localStorage.getItem(storageKey));
+                if (Number.isSafeInteger(storedCount) && storedCount >= 0) shareTotal = storedCount;
+            }} catch {{}}
+
+            const renderShareCount = () => {{
+                shareCount.textContent = shareTotal + " shares on this device";
+            }};
+
+            const copyMessageBoardUrl = async () => {{
+                if (navigator.clipboard && navigator.clipboard.writeText) {{
+                    try {{
+                        await navigator.clipboard.writeText(messageBoardUrl);
+                        return;
+                    }} catch {{}}
+                }}
+
+                const textArea = document.createElement("textarea");
+                textArea.value = messageBoardUrl;
+                textArea.style.position = "fixed";
+                textArea.style.opacity = "0";
+                document.body.appendChild(textArea);
+                textArea.select();
+                const copied = document.execCommand("copy");
+                textArea.remove();
+                if (!copied) throw new Error("Unable to copy the Message Board link");
+            }};
+
+            shareButton.addEventListener("click", async () => {{
+                try {{
+                    if (navigator.share) {{
+                        await navigator.share({{ title: "Frye Analytics Message Board", url: messageBoardUrl }});
+                    }} else {{
+                        await copyMessageBoardUrl();
+                    }}
+                    shareTotal += 1;
+                    try {{
+                        window.localStorage.setItem(storageKey, String(shareTotal));
+                    }} catch {{}}
+                    renderShareCount();
+                }} catch (error) {{
+                    if (!error || error.name !== "AbortError") {{
+                        shareCount.textContent = "Share not completed";
+                    }}
+                }}
+            }});
+
+            renderShareCount();
+        }})();
+    </script>
 </body>
 </html>
 """

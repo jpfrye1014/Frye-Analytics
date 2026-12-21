@@ -218,8 +218,13 @@ class StaticSiteTests(unittest.TestCase):
         curated_start = html.index('<section id="josh-frye-top-10">')
         self.assertLess(curated_start, html.index('<section id="upset-index">'))
         self.assertLess(curated_start, html.index('<section id="overall">'))
-        forum_link = '<a href="https://github.com/jpfrye1014/Frye-Analytics/issues">Message Board</a>'
-        self.assertLess(html.index(forum_link), html.index('href="#josh-frye-top-10"'))
+        nav = html[html.index("<nav>"):html.index("</nav>")]
+        self.assertNotIn("github.com/jpfrye1014/Frye-Analytics/issues", nav)
+        self.assertIn('id="share-message-board"', html)
+        self.assertIn('id="message-board-share-count"', html)
+        self.assertIn("navigator.share", html)
+        self.assertIn("navigator.clipboard.writeText(messageBoardUrl)", html)
+        self.assertIn("window.localStorage.setItem(storageKey, String(shareTotal))", html)
         parser = HTMLTableParser()
         parser.feed(html)
         curated_table = next(

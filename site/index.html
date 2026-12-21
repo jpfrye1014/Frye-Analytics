@@ -37,7 +37,10 @@
     .curated-table th:last-child, .curated-table td:last-child { text-align: center; }
     footer { margin-top: 2rem; color: #536176; font-size: 0.9rem; }
     .site-counter { display: flex; justify-content: center; margin-top: 1rem; }
+    .site-counter { align-items: center; flex-wrap: wrap; gap: 0.75rem; }
     .site-counter img { display: block; width: auto; height: 20px; }
+    .share-control { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+    .share-control button { padding: 0.3rem 0.55rem; border: 1px solid #536176; border-radius: 4px; background: white; color: #172033; font: inherit; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -46,10 +49,9 @@
         <p>Lower adjusted FTR scores indicate stronger team standing.</p>
   </header>
   <main>
-    <p class="meta">Generated 2026-12-21 20:04 UTC | H2H results: 2026-12-14 to 2026-12-20</p>
+    <p class="meta">Generated 2026-12-21 20:09 UTC | H2H results: 2026-12-14 to 2026-12-20</p>
     <p class="meta">Previous rank is from the last NET-based board. Positive movement means a rise; negative movement means a fall. NR means not ranked on that board.</p>
     <nav>
-            <a href="https://github.com/jpfrye1014/Frye-Analytics/issues">Message Board</a>
         <a href="#josh-frye-top-10">Josh Frye Top 10</a>
       <a href="#upset-index">Frye Upset Index Top 30</a>
     <a href="#overall">Overall Top 20</a>
@@ -11479,8 +11481,70 @@
             Head-to-head adjustments use the weekly game results supplied to the model.
             <p class="site-counter">
                 <img src="https://visitor-badge.laobi.icu/badge?page_id=jpfrye1014.Frye-Analytics&amp;left_text=visitors&amp;left_color=555&amp;right_color=3a8d52" alt="Total site visits" width="100" height="20" referrerpolicy="no-referrer">
+                <span class="share-control">
+                    <button id="share-message-board" type="button">Share Message Board</button>
+                    <span id="message-board-share-count" aria-live="polite">0 shares on this device</span>
+                </span>
             </p>
     </footer>
   </main>
+    <script>
+        (() => {
+            const messageBoardUrl = "https://github.com/jpfrye1014/Frye-Analytics/issues";
+            const storageKey = "frye-message-board-shares";
+            const shareButton = document.getElementById("share-message-board");
+            const shareCount = document.getElementById("message-board-share-count");
+            let shareTotal = 0;
+
+            try {
+                const storedCount = Number(window.localStorage.getItem(storageKey));
+                if (Number.isSafeInteger(storedCount) && storedCount >= 0) shareTotal = storedCount;
+            } catch {}
+
+            const renderShareCount = () => {
+                shareCount.textContent = shareTotal + " shares on this device";
+            };
+
+            const copyMessageBoardUrl = async () => {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    try {
+                        await navigator.clipboard.writeText(messageBoardUrl);
+                        return;
+                    } catch {}
+                }
+
+                const textArea = document.createElement("textarea");
+                textArea.value = messageBoardUrl;
+                textArea.style.position = "fixed";
+                textArea.style.opacity = "0";
+                document.body.appendChild(textArea);
+                textArea.select();
+                const copied = document.execCommand("copy");
+                textArea.remove();
+                if (!copied) throw new Error("Unable to copy the Message Board link");
+            };
+
+            shareButton.addEventListener("click", async () => {
+                try {
+                    if (navigator.share) {
+                        await navigator.share({ title: "Frye Analytics Message Board", url: messageBoardUrl });
+                    } else {
+                        await copyMessageBoardUrl();
+                    }
+                    shareTotal += 1;
+                    try {
+                        window.localStorage.setItem(storageKey, String(shareTotal));
+                    } catch {}
+                    renderShareCount();
+                } catch (error) {
+                    if (!error || error.name !== "AbortError") {
+                        shareCount.textContent = "Share not completed";
+                    }
+                }
+            });
+
+            renderShareCount();
+        })();
+    </script>
 </body>
 </html>
