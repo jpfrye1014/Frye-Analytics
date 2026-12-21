@@ -773,7 +773,7 @@ def write_static_site(
     section {{ margin: 1.5rem 0 2rem; }}
     .table-wrap {{ overflow-x: auto; background: white; border-radius: 0.6rem; box-shadow: 0 2px 8px #17203314; }}
     table {{ border-collapse: collapse; width: 100%; min-width: 700px; }}
-    th, td {{ padding: 0.65rem 0.8rem; border-bottom: 1px solid #e4e9f0; text-align: left; white-space: nowrap; }}
+    th, td {{ padding: 0.65rem 0.8rem; border: 1px solid #e4e9f0; text-align: left; white-space: nowrap; }}
     th {{ background: #eaf0f7; }}
     td:nth-last-child(-n+3), th:nth-last-child(-n+3) {{ text-align: right; }}
     .meta {{ color: #536176; font-size: 0.92rem; }}
