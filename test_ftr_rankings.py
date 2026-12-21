@@ -6,6 +6,7 @@ import pandas as pd
 
 from ftr_rankings import (
     add_rank_movement,
+    build_ftr_boards,
     build_weekly_upset_board,
     compute_frye_upset_index,
     load_games,
@@ -135,6 +136,21 @@ class RankingHistoryTests(unittest.TestCase):
         self.assertEqual(board.loc["Alpha", "conference_rank"], 2)
         self.assertEqual(board.loc["Beta", "conference_rank"], 1)
         self.assertEqual(board.loc["Gamma", "conference_rank"], 1)
+
+    def test_bottom_board_includes_all_teams_worst_first(self) -> None:
+        teams = pd.DataFrame(
+            [
+                {"team": "Alpha", "conf": "ACC", "record": "1-0", "ftr_base": 1.0},
+                {"team": "Beta", "conf": "A", "record": "1-0", "ftr_base": 2.0},
+                {"team": "Gamma", "conf": "B", "record": "1-0", "ftr_base": 3.0},
+            ]
+        )
+        games = pd.DataFrame(columns=["team", "opponent", "won", "margin", "venue"])
+
+        _, _, bottom, _ = build_ftr_boards(teams, games)
+
+        self.assertEqual(bottom["team"].tolist(), ["Gamma", "Beta", "Alpha"])
+        self.assertEqual(bottom["conf"].tolist(), ["B", "A", "ACC"])
 
 
 class FryeUpsetIndexTests(unittest.TestCase):

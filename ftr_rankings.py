@@ -656,7 +656,7 @@ def build_ftr_boards(
         top_n=top_n,
         mid_major_only=True,
     )
-    bottom = full_board.tail(top_n).iloc[::-1].copy()
+    bottom = full_board.iloc[::-1].copy()
     conference_rankings = full_board.sort_values(
         ["conf", "conference_rank", "team"]
     ).reset_index(drop=True)
@@ -844,7 +844,7 @@ def write_static_site(
 {upset_nav}
       <a href="#overall">Overall Top 20</a>
       <a href="#mid-major">Mid-Major Top 20</a>
-      <a href="#bottom">Bottom 20</a>
+            <a href="#bottom">Full Rankings (Worst to Best)</a>
       <a href="#conferences">Conference Rankings</a>
     </nav>
 {player_sections}
@@ -859,7 +859,7 @@ def write_static_site(
       <div class="table-wrap">{table_html(mid_major_top)}</div>
     </section>
     <section id="bottom">
-      <h2>Bottom 20</h2>
+            <h2>Full Rankings (Worst to Best)</h2>
       <div class="table-wrap">{table_html(bottom)}</div>
     </section>
 {conference_section}

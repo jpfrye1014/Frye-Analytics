@@ -3,7 +3,8 @@
 ## FTR rankings
 
 `ftr_rankings.py` calculates weekly head-to-head adjustments and produces the
-overall Top 20, mid-major Top 20, and bottom 20 boards. The rankings are
+overall Top 20, mid-major Top 20, and full rankings ordered worst to best. The
+rankings are
 published at [FTR Rankings](https://jpfrye1014.github.io/Frye-Analytics/).
 
 Install the Python dependencies (`numpy` and `pandas`), then run:
@@ -37,8 +38,9 @@ python ftr_rankings.py
 The baseline equally averages Torvik adjusted net efficiency (`adjoe - adjde`)
 and the NCAA NET rank. Each is normalized across the Division I team list to a
 0-25 FTR scale (strongest = 0, weakest = 25), then the script applies the H2H
-modifiers and prints the overall Top 20, mid-major Top 20, bottom 20, and a
-full conference ranking table. Teams are ranked within each conference by
+modifiers and prints the overall Top 20, mid-major Top 20, full rankings from
+worst to best, and a full conference ranking table. Teams are ranked within each
+conference by
 adjusted FTR. The mid-major board excludes ACC, Big Ten, Big 12, Big East,
 Pac-12, and SEC teams, plus the explicitly excluded programs in
 `ftr_rankings.py`. Each run also regenerates `site/index.html`.
@@ -59,9 +61,10 @@ by the matchup's average adjusted tempo, plus a 3-point home-court adjustment.
 They are model estimates, not sportsbook spreads. Games against non-Division I
 opponents are omitted because those opponents have no Torvik rating.
 
-The three Top 20 boards show the previous rank and movement from the last
-NET-based rankings page. The first update starts a new baseline, so previous
-rank is `NR`; later updates read the rankings from the existing `site/index.html`.
+The overall and mid-major Top 20 boards and full worst-to-best ranking show the
+previous rank and movement from the last NET-based rankings page. The first
+update starts a new baseline, so previous rank is `NR`; later updates read the
+rankings from the existing `site/index.html`.
 Positive movement means a team rose in the rankings, while negative movement
 means it fell. Teams absent from the previous board are marked `NEW`.
 
