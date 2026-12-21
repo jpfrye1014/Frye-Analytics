@@ -175,19 +175,33 @@ def load_ncaa_net_rankings(html_path: str | Path) -> pd.DataFrame:
 
 def load_previous_board_ranks(
     html_path: str | Path,
+    current_game_window: tuple[str, str] | None = None,
 ) -> dict[str, dict[str, int]] | None:
-    """Read previous board ranks when the saved page has rank-history columns."""
+    """Read the prior week's ranks, preserving the baseline on same-week reruns."""
     path = Path(html_path)
     if not path.exists():
         return None
 
+    html = path.read_text(encoding="utf-8", errors="replace")
+    same_game_window = (
+        current_game_window is not None
+        and f"H2H results: {current_game_window[0]} to {current_game_window[1]}" in html
+    )
     parser = HTMLTableParser()
-    parser.feed(path.read_text(encoding="utf-8", errors="replace"))
+    parser.feed(html)
     board_tables = {
         section: table
         for section, table in zip(parser.table_sections, parser.tables)
         if section in {"overall", "mid-major", "bottom"}
     }
+    conference_table = next(
+        (
+            table
+            for section, table in zip(parser.table_sections, parser.tables)
+            if section == "conferences"
+        ),
+        None,
+    )
     if not board_tables:
         return None
     if set(board_tables) != {"overall", "mid-major", "bottom"}:
@@ -204,13 +218,25 @@ def load_previous_board_ranks(
         headers = table[0]
         if "rank" not in headers or "team" not in headers:
             raise ValueError(f"{html_path} has an invalid {section} ranking table")
-        rank_index = headers.index("rank")
+        if same_game_window and "previous_rank" in headers:
+            rank_column = "previous_rank"
+        elif section == "bottom" and conference_table:
+            headers = conference_table[0]
+            table = conference_table
+            rank_column = "rank"
+        else:
+            rank_column = "rank"
+        if rank_column not in headers or "team" not in headers:
+            raise ValueError(f"{html_path} has an invalid {section} ranking table")
+        rank_index = headers.index(rank_column)
         team_index = headers.index("team")
         board_ranks: dict[str, int] = {}
         for row in table[1:]:
             if len(row) <= max(rank_index, team_index):
                 raise ValueError(f"{html_path} has a malformed {section} ranking row")
             team = row[team_index].strip()
+            if row[rank_index].strip() == "NR":
+                continue
             try:
                 rank = int(row[rank_index])
             except ValueError as error:
@@ -768,11 +794,16 @@ if __name__ == "__main__":
     teams_data = load_torvik_teams(TORVIK_CSV, NET_RANKINGS_HTML)
     past_week_games = load_games(GAMES_CSV)
     scheduled_games = load_scheduled_games(GAMES_CSV)
+    current_game_window = (
+        (str(past_week_games["date"].min()), str(past_week_games["date"].max()))
+        if not past_week_games.empty
+        else None
+    )
     overall_top, mid_major_top, bottom_20, conference_rankings = build_ftr_boards(
         teams_data,
         past_week_games,
     )
-    previous_rankings = load_previous_board_ranks(SITE_PATH)
+    previous_rankings = load_previous_board_ranks(SITE_PATH, current_game_window)
     overall_top = add_rank_movement(
         overall_top,
         None if previous_rankings is None else previous_rankings["overall"],

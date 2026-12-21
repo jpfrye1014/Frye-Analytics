@@ -108,6 +108,49 @@ class RankingHistoryTests(unittest.TestCase):
 
             self.assertIsNone(load_previous_board_ranks(page))
 
+    def test_same_week_rerun_preserves_previous_rank_baseline(self) -> None:
+        sections = "".join(
+            f'<section id="{section}"><table><tr><th>rank</th><th>team</th>'
+            f'<th>previous_rank</th><th>movement</th></tr>'
+            f'<tr><td>1</td><td>Alpha</td><td>4</td><td>+3</td></tr></table></section>'
+            for section in ("overall", "mid-major", "bottom")
+        )
+        html = '<p>H2H results: 2026-12-14 to 2026-12-20</p>' + sections
+        with tempfile.TemporaryDirectory() as directory:
+            page = Path(directory) / "index.html"
+            page.write_text(html, encoding="utf-8")
+
+            previous = load_previous_board_ranks(
+                page,
+                current_game_window=("2026-12-14", "2026-12-20"),
+            )
+
+        self.assertEqual(previous, {key: {"Alpha": 4} for key in ("overall", "mid-major", "bottom")})
+
+    def test_full_bottom_board_uses_previous_conference_ranks_for_new_week(self) -> None:
+        sections = "".join(
+            f'<section id="{section}"><table><tr><th>rank</th><th>team</th>'
+            f'<th>previous_rank</th><th>movement</th></tr>'
+            f'<tr><td>1</td><td>Alpha</td><td>4</td><td>+3</td></tr></table></section>'
+            for section in ("overall", "mid-major", "bottom")
+        )
+        conferences = (
+            '<section id="conferences"><table><tr><th>rank</th><th>team</th></tr>'
+            '<tr><td>10</td><td>Alpha</td></tr><tr><td>20</td><td>Beta</td></tr>'
+            '</table></section>'
+        )
+        html = '<p>H2H results: 2026-12-14 to 2026-12-20</p>' + sections + conferences
+        with tempfile.TemporaryDirectory() as directory:
+            page = Path(directory) / "index.html"
+            page.write_text(html, encoding="utf-8")
+
+            previous = load_previous_board_ranks(
+                page,
+                current_game_window=("2026-12-21", "2026-12-27"),
+            )
+
+        self.assertEqual(previous["bottom"], {"Alpha": 10, "Beta": 20})
+
     def test_rank_movement_handles_risers_and_new_board_entries(self) -> None:
         board = pd.DataFrame(
             [
