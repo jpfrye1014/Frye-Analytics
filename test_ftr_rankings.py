@@ -5,6 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from ftr_rankings import (
+    HTMLTableParser,
     add_rank_movement,
     build_ftr_boards,
     build_weekly_upset_board,
@@ -217,25 +218,31 @@ class StaticSiteTests(unittest.TestCase):
         curated_start = html.index('<section id="josh-frye-top-10">')
         self.assertLess(curated_start, html.index('<section id="upset-index">'))
         self.assertLess(curated_start, html.index('<section id="overall">'))
+        parser = HTMLTableParser()
+        parser.feed(html)
+        curated_table = next(
+            table
+            for section, table in zip(parser.table_sections, parser.tables)
+            if section == "josh-frye-top-10"
+        )
+        headers = curated_table[0]
+        rows = [dict(zip(headers, row)) for row in curated_table[1:]]
         self.assertEqual(
+            [(row["Matchup"], row["Prediction"]) for row in rows],
             [
-                "Utah State vs. George Washington",
-                "Texas Tech vs. Duke",
-                "UConn vs. Georgetown",
-                "Mississippi Valley State vs. Ohio State",
-                "Providence vs. Villanova",
-                "UCSB vs. Fresno State",
-                "Longwood vs. Georgia Tech",
-                "Oklahoma vs. SMU",
-                "Santa Clara vs. Oregon State",
-                "St. John's vs. Seton Hall",
-            ],
-            [
-                line.split("<td>", 1)[1].split("</td>", 1)[0]
-                for line in html.splitlines()
-                if "<td>" in line
+                ("Utah State vs. George Washington", "Utah State 101 - George Washington 88"),
+                ("Texas Tech vs. Duke", "Duke 86 - Texas Tech 79"),
+                ("UConn vs. Georgetown", "UConn 65 - Georgetown 68 ‼️"),
+                ("Mississippi Valley State vs. Ohio State", "Ohio State 79 - MVSU 63"),
+                ("Providence vs. Villanova", "Providence 80 - Villanova 79 ‼️"),
+                ("UCSB vs. Fresno State", "UCSB 77 - Fresno State 62"),
+                ("Longwood vs. Georgia Tech", "Georgia Tech 71 - Longwood 69 ‼️"),
+                ("Oklahoma vs. SMU", "Oklahoma 69 - SMU 80"),
+                ("Santa Clara vs. Oregon State", "Oregon State 92 - Santa Clara 85"),
+                ("St. John's vs. Seton Hall", "St. John's 97 - Seton Hall 100 ‼️"),
             ],
         )
+        self.assertIn(".curated-table-wrap { display: flex; justify-content: center; }", html)
 
 
 class FryeUpsetIndexTests(unittest.TestCase):

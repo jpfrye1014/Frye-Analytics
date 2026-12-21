@@ -15,16 +15,16 @@ NET_RANKINGS_HTML = Path(__file__).with_name("2027_net_rankings.html")
 GAMES_CSV = Path(__file__).with_name("games.csv")
 SITE_PATH = Path(__file__).with_name("site") / "index.html"
 JOSH_FRYE_TOP_10_GAMES = (
-    ("Utah State", "George Washington"),
-    ("Texas Tech", "Duke"),
-    ("UConn", "Georgetown"),
-    ("Mississippi Valley State", "Ohio State"),
-    ("Providence", "Villanova"),
-    ("UCSB", "Fresno State"),
-    ("Longwood", "Georgia Tech"),
-    ("Oklahoma", "SMU"),
-    ("Santa Clara", "Oregon State"),
-    ("St. John's", "Seton Hall"),
+    ("Utah State", "George Washington", "Utah State 101 - George Washington 88", False),
+    ("Texas Tech", "Duke", "Duke 86 - Texas Tech 79", False),
+    ("UConn", "Georgetown", "UConn 65 - Georgetown 68", True),
+    ("Mississippi Valley State", "Ohio State", "Ohio State 79 - MVSU 63", False),
+    ("Providence", "Villanova", "Providence 80 - Villanova 79", True),
+    ("UCSB", "Fresno State", "UCSB 77 - Fresno State 62", False),
+    ("Longwood", "Georgia Tech", "Georgia Tech 71 - Longwood 69", True),
+    ("Oklahoma", "SMU", "Oklahoma 69 - SMU 80", False),
+    ("Santa Clara", "Oregon State", "Oregon State 92 - Santa Clara 85", False),
+    ("St. John's", "Seton Hall", "St. John's 97 - Seton Hall 100", True),
 )
 NET_TEAM_ALIASES = {
     "St. John's (NY)": "St. John's",
@@ -649,22 +649,31 @@ def write_static_site(
             "show movement from these rankings."
         )
 
-    def table_html(board: pd.DataFrame) -> str:
+    def table_html(board: pd.DataFrame, extra_class: str | None = None) -> str:
+        classes = ["ranking-table"]
+        if extra_class is not None:
+            classes.append(extra_class)
         return board.to_html(
             index=False,
             border=0,
-            classes="ranking-table",
+            classes=classes,
             escape=True,
             float_format=lambda value: f"{value:.2f}",
         )
 
     curated_games = pd.DataFrame(
-        {"Matchup": [f"{team_a} vs. {team_b}" for team_a, team_b in JOSH_FRYE_TOP_10_GAMES]}
+                [
+                        {
+                                "Matchup": f"{team_a} vs. {team_b}",
+                                "Prediction": f"{prediction}{' ‼️' if flagged else ''}",
+                        }
+                        for team_a, team_b, prediction, flagged in JOSH_FRYE_TOP_10_GAMES
+                ]
     )
     curated_games_section = f"""
     <section id="josh-frye-top-10">
       <h2>Josh Frye's Top 10 Games of the Week</h2>
-      <div class="table-wrap">{table_html(curated_games)}</div>
+            <div class="table-wrap curated-table-wrap">{table_html(curated_games, 'curated-table')}</div>
     </section>
 """
 
@@ -778,6 +787,10 @@ def write_static_site(
     .alert-low .table-wrap {{ border-left: 5px solid #3a8d52; }}
     .alert-low tbody td {{ background: #e7f4e8; }}
     .alert-low thead th {{ background: #c7e6cd; }}
+    .curated-table-wrap {{ display: flex; justify-content: center; }}
+    table.curated-table {{ width: min(100%, 720px); min-width: 0; }}
+    .curated-table th, .curated-table td {{ white-space: normal; }}
+    .curated-table th:last-child, .curated-table td:last-child {{ text-align: right; }}
     footer {{ margin-top: 2rem; color: #536176; font-size: 0.9rem; }}
   </style>
 </head>
