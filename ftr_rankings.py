@@ -647,13 +647,13 @@ def write_static_site(
         )
 
     upset_groups = (
-        ("upset-alert", "Upset Alert"),
-        ("on-the-fences", "On the Fences"),
-        ("safe-for-now", "Safe... For Now"),
+        ("upset-alert", "Upset Alert", "alert-high"),
+        ("on-the-fences", "On the Fences", "alert-medium"),
+        ("safe-for-now", "Safe... For Now", "alert-low"),
     )
     upset_nav = '      <a href="#upset-index">Frye Upset Index Top 30</a>'
     upset_sections = []
-    for section_id, group_name in upset_groups:
+    for section_id, group_name, alert_class in upset_groups:
         group_games = (
             upset_games[upset_games["upset_group"] == group_name]
             if upset_games is not None and not upset_games.empty
@@ -694,7 +694,7 @@ def write_static_site(
         )
         upset_sections.append(
             f"""
-        <section id="{section_id}">
+                <section id="{section_id}" class="{alert_class}">
           <h3>{group_name}</h3>
           <div class="table-wrap">{content}</div>
         </section>"""
@@ -744,6 +744,18 @@ def write_static_site(
     th {{ background: #eaf0f7; }}
     td:nth-last-child(-n+3), th:nth-last-child(-n+3) {{ text-align: right; }}
     .meta {{ color: #536176; font-size: 0.92rem; }}
+    .alert-high h3 {{ color: #a61b1b; }}
+    .alert-high .table-wrap {{ border-left: 5px solid #c62828; }}
+    .alert-high tbody td {{ background: #fde8e7; }}
+    .alert-high thead th {{ background: #f6c9c6; }}
+    .alert-medium h3 {{ color: #806000; }}
+    .alert-medium .table-wrap {{ border-left: 5px solid #d6a800; }}
+    .alert-medium tbody td {{ background: #fff5cc; }}
+    .alert-medium thead th {{ background: #f8e29a; }}
+    .alert-low h3 {{ color: #246b3b; }}
+    .alert-low .table-wrap {{ border-left: 5px solid #3a8d52; }}
+    .alert-low tbody td {{ background: #e7f4e8; }}
+    .alert-low thead th {{ background: #c7e6cd; }}
     footer {{ margin-top: 2rem; color: #536176; font-size: 0.9rem; }}
   </style>
 </head>

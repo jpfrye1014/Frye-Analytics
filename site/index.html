@@ -19,6 +19,18 @@
     th { background: #eaf0f7; }
     td:nth-last-child(-n+3), th:nth-last-child(-n+3) { text-align: right; }
     .meta { color: #536176; font-size: 0.92rem; }
+    .alert-high h3 { color: #a61b1b; }
+    .alert-high .table-wrap { border-left: 5px solid #c62828; }
+    .alert-high tbody td { background: #fde8e7; }
+    .alert-high thead th { background: #f6c9c6; }
+    .alert-medium h3 { color: #806000; }
+    .alert-medium .table-wrap { border-left: 5px solid #d6a800; }
+    .alert-medium tbody td { background: #fff5cc; }
+    .alert-medium thead th { background: #f8e29a; }
+    .alert-low h3 { color: #246b3b; }
+    .alert-low .table-wrap { border-left: 5px solid #3a8d52; }
+    .alert-low tbody td { background: #e7f4e8; }
+    .alert-low thead th { background: #c7e6cd; }
     footer { margin-top: 2rem; color: #536176; font-size: 0.9rem; }
   </style>
 </head>
@@ -28,7 +40,7 @@
         <p>Lower adjusted FTR scores indicate stronger team standing.</p>
   </header>
   <main>
-    <p class="meta">Generated 2026-12-21 19:19 UTC | H2H results: 2026-12-14 to 2026-12-20</p>
+    <p class="meta">Generated 2026-12-21 19:24 UTC | H2H results: 2026-12-14 to 2026-12-20</p>
     <p class="meta">Previous rank is from the last NET-based board. Positive movement means a rise; negative movement means a fall. NR means not ranked on that board.</p>
     <nav>
       <a href="#upset-index">Frye Upset Index Top 30</a>
@@ -43,7 +55,7 @@
       <p class="meta">Upcoming matchups with Torvik ratings, ranked by upset vulnerability. Scores of 82+ are Upset Alert; 55-81.9 are On the Fences; below 55 are Safe... For Now. Projected spreads use Torvik adjusted efficiency and tempo with a 3-point home-court adjustment; they are not sportsbook lines. Underdog win percentages are model estimates.</p>
 
 
-        <section id="upset-alert">
+                <section id="upset-alert" class="alert-high">
           <h3>Upset Alert</h3>
           <div class="table-wrap"><table class="dataframe ranking-table">
   <thead>
@@ -100,7 +112,7 @@
   </tbody>
 </table></div>
         </section>
-        <section id="on-the-fences">
+                <section id="on-the-fences" class="alert-medium">
           <h3>On the Fences</h3>
           <div class="table-wrap"><table class="dataframe ranking-table">
   <thead>
@@ -397,7 +409,7 @@
   </tbody>
 </table></div>
         </section>
-        <section id="safe-for-now">
+                <section id="safe-for-now" class="alert-low">
           <h3>Safe... For Now</h3>
           <div class="table-wrap"><table class="dataframe ranking-table">
   <thead>
