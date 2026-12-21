@@ -14,7 +14,6 @@ TORVIK_CSV = Path(__file__).with_name("2027_team_results.csv")
 NET_RANKINGS_HTML = Path(__file__).with_name("2027_net_rankings.html")
 GAMES_CSV = Path(__file__).with_name("games.csv")
 SITE_PATH = Path(__file__).with_name("site") / "index.html"
-PLAYER_STATS_HTML = Path(__file__).with_name("d1_player_stats_2026_12_06.csv.htm")
 NET_TEAM_ALIASES = {
     "St. John's (NY)": "St. John's",
     "Southern California": "USC",
@@ -96,15 +95,6 @@ NET_TEAM_ALIASES = {
     "NC State": "N.C. State",
     "Southern Miss.": "Southern Miss",
 }
-PLAYER_MID_MAJOR_EXCLUDED_CONFERENCES = {
-    "ACC", "B10", "B12", "BE", "SEC", "P12",
-    "Big 12", "Big Ten", "Big East", "Pac-12",
-}
-PLAYER_MID_MAJOR_EXCLUDED_TEAMS = {
-    "Gonzaga", "Oregon St.", "Oregon State", "Washington St.", "Washington State",
-}
-
-
 class HTMLTableParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
@@ -143,51 +133,6 @@ class HTMLTableParser(HTMLParser):
             self.current_table = None
         elif tag == "section":
             self.current_section = None
-
-
-def load_torvik_player_stats(html_path: str | Path) -> pd.DataFrame:
-    """Extract Torvik's player ratings table from a saved player-stat page."""
-    parser = HTMLTableParser()
-    parser.feed(Path(html_path).read_text(encoding="utf-8", errors="replace"))
-    player_table = next(
-        (
-            table
-            for table in parser.tables
-            if any("PRPG!" in cell for row in table for cell in row)
-        ),
-        None,
-    )
-    if player_table is None:
-        raise ValueError(f"{html_path} does not contain a Torvik PRPG! player table")
-
-    players = []
-    for row in player_table:
-        if len(row) < 21 or not row[0].isdigit():
-            continue
-        try:
-            players.append(
-                {
-                    "player": row[4],
-                    "team": row[6],
-                    "conf": row[7],
-                    "gp": int(float(row[8])),
-                    "min_pct": float(row[10]),
-                    "prpg": float(row[11]),
-                    "d_prpg": float(row[12]),
-                    "bpm": float(row[13]),
-                    "off_rtg": float(row[16]),
-                    "def_rtg": float(row[17]),
-                    "usg": float(row[18]),
-                    "efg": float(row[19]),
-                    "ts": float(row[20]),
-                }
-            )
-        except ValueError as error:
-            raise ValueError(f"Could not parse a Torvik player row in {html_path}: {row[4]}") from error
-
-    if not players:
-        raise ValueError(f"{html_path} contains no parseable Torvik player rows")
-    return pd.DataFrame(players)
 
 
 def load_ncaa_net_rankings(html_path: str | Path) -> pd.DataFrame:
@@ -299,31 +244,6 @@ def add_rank_movement(
     result.insert(1, "previous_rank", previous_rank)
     result.insert(2, "movement", movement)
     return result
-
-
-def build_torvik_player_boards(
-    players_df: pd.DataFrame,
-    top_n: int = 20,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Rank players by Torvik PRPG!, using BPM and minutes as tie-breakers."""
-    qualified = players_df[
-        (players_df["gp"] >= 7) & (players_df["min_pct"] >= 50.0)
-    ].copy()
-
-    def ranked(board: pd.DataFrame) -> pd.DataFrame:
-        board = board.sort_values(
-            ["prpg", "bpm", "min_pct", "player"],
-            ascending=[False, False, False, True],
-        ).reset_index(drop=True)
-        board.insert(0, "rank", board.index + 1)
-        return board.head(top_n)
-
-    overall = ranked(qualified)
-    mid_major = qualified[
-        ~qualified["conf"].isin(PLAYER_MID_MAJOR_EXCLUDED_CONFERENCES)
-        & ~qualified["team"].isin(PLAYER_MID_MAJOR_EXCLUDED_TEAMS)
-    ].copy()
-    return overall, ranked(mid_major)
 
 
 def calc_h2h_delta(
@@ -669,8 +589,6 @@ def write_static_site(
     bottom: pd.DataFrame,
     games_df: pd.DataFrame,
     output_path: Path = SITE_PATH,
-    player_boards: tuple[pd.DataFrame, pd.DataFrame] | None = None,
-    player_source_count: int | None = None,
     *,
     conference_rankings: pd.DataFrame,
     has_previous_rankings: bool,
@@ -702,34 +620,6 @@ def write_static_site(
             float_format=lambda value: f"{value:.2f}",
         )
 
-    player_nav = ""
-    player_sections = ""
-    if player_boards is not None:
-        overall_players, mid_major_players = player_boards
-        player_nav = (
-            '      <a href="#player-overall">Player Top 20</a>\n'
-            '      <a href="#player-mid-major">Mid-Major Player Top 20</a>'
-        )
-        completeness_note = ""
-        if len(mid_major_players) < 20:
-            source_count = player_source_count or len(mid_major_players)
-            completeness_note = (
-                '<p class="meta">Only '
-                f"{len(mid_major_players)} eligible mid-major players were found among "
-                f"the {source_count} player rows in this Torvik snapshot; the list is incomplete.</p>"
-            )
-        player_sections = f"""
-        <section id="player-overall">
-      <h2>Player Top 20</h2>
-      <p class="meta">Ranked by Torvik PRPG!; BPM, minutes share, and player name break ties.</p>
-      <div class="table-wrap">{table_html(overall_players)}</div>
-        </section>
-        <section id="player-mid-major">
-      <h2>Mid-Major Player Top 20</h2>
-      {completeness_note}
-      <div class="table-wrap">{table_html(mid_major_players)}</div>
-        </section>
-"""
     upset_groups = (
         ("upset-alert", "Upset Alert"),
         ("on-the-fences", "On the Fences"),
@@ -834,20 +724,18 @@ def write_static_site(
 <body>
   <header>
     <h1>Frye Analytics FTR Rankings</h1>
-        <p>Lower adjusted FTR scores indicate stronger team standing. Higher Torvik PRPG! scores indicate stronger player standing.</p>
+        <p>Lower adjusted FTR scores indicate stronger team standing.</p>
   </header>
   <main>
     <p class="meta">Generated {generated_at} | H2H results: {game_window}</p>
     <p class="meta">{rank_note}</p>
     <nav>
-{player_nav}
 {upset_nav}
       <a href="#overall">Overall Top 20</a>
       <a href="#mid-major">Mid-Major Top 20</a>
             <a href="#bottom">Full Rankings (Worst to Best)</a>
       <a href="#conferences">Conference Rankings</a>
     </nav>
-{player_sections}
 {upset_section}
     <section id="overall">
       <h2>Overall Top 20</h2>
@@ -867,8 +755,6 @@ def write_static_site(
       Baseline averages Torvik adjusted net efficiency and NCAA NET rank, each
       normalized across Division I to a 0-25 scale. Lower scores are stronger.
             Head-to-head adjustments use the weekly game results supplied to the model.
-            Player boards use Torvik PRPG! rankings and exclude the specified high-major
-            conferences and programs from the mid-major list.
     </footer>
   </main>
 </body>
@@ -899,8 +785,6 @@ if __name__ == "__main__":
         bottom_20,
         None if previous_rankings is None else previous_rankings["bottom"],
     )
-    player_data = load_torvik_player_stats(PLAYER_STATS_HTML)
-    overall_players, mid_major_players = build_torvik_player_boards(player_data)
     schedule_end = (
         scheduled_games["date"].max() if not scheduled_games.empty else None
     )
@@ -914,8 +798,6 @@ if __name__ == "__main__":
         mid_major_top,
         bottom_20,
         past_week_games,
-        player_boards=(overall_players, mid_major_players),
-        player_source_count=len(player_data),
         conference_rankings=conference_rankings,
         has_previous_rankings=previous_rankings is not None,
         upset_games=upset_games,
@@ -927,13 +809,4 @@ if __name__ == "__main__":
     print(mid_major_top.to_string(index=False))
     print("\nBottom 20")
     print(bottom_20.to_string(index=False))
-    print("\nPlayer Top 20 (Torvik PRPG!)")
-    print(overall_players.to_string(index=False))
-    print("\nMid-Major Player Top 20")
-    print(mid_major_players.to_string(index=False))
-    if len(mid_major_players) < 20:
-        print(
-            f"\nOnly {len(mid_major_players)} eligible mid-major players were found "
-            f"among {len(player_data)} Torvik player rows."
-        )
     print(f"\nWebsite generated at {SITE_PATH}")
