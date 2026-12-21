@@ -15,16 +15,16 @@ NET_RANKINGS_HTML = Path(__file__).with_name("2027_net_rankings.html")
 GAMES_CSV = Path(__file__).with_name("games.csv")
 SITE_PATH = Path(__file__).with_name("site") / "index.html"
 JOSH_FRYE_TOP_10_GAMES = (
-    ("Utah State", "George Washington", "Utah State 101 - George Washington 88", False),
-    ("Texas Tech", "Duke", "Duke 86 - Texas Tech 79", False),
-    ("UConn", "Georgetown", "UConn 65 - Georgetown 68", True),
-    ("Mississippi Valley State", "Ohio State", "Ohio State 79 - MVSU 63", False),
-    ("Providence", "Villanova", "Providence 80 - Villanova 79", True),
-    ("UCSB", "Fresno State", "UCSB 77 - Fresno State 62", False),
-    ("Longwood", "Georgia Tech", "Georgia Tech 71 - Longwood 69", True),
-    ("Oklahoma", "SMU", "Oklahoma 69 - SMU 80", False),
-    ("Santa Clara", "Oregon State", "Oregon State 92 - Santa Clara 85", False),
-    ("St. John's", "Seton Hall", "St. John's 97 - Seton Hall 100", True),
+    ("Utah State", 101, "George Washington", 88, False),
+    ("Duke", 86, "Texas Tech", 79, False),
+    ("Georgetown", 68, "UConn", 65, True),
+    ("Ohio State", 79, "MVSU", 63, False),
+    ("Providence", 80, "Villanova", 79, True),
+    ("UCSB", 77, "Fresno State", 62, False),
+    ("Georgia Tech", 71, "Longwood", 69, True),
+    ("SMU", 80, "Oklahoma", 69, False),
+    ("Oregon State", 92, "Santa Clara", 85, False),
+    ("Seton Hall", 100, "St. John's", 97, True),
 )
 NET_TEAM_ALIASES = {
     "St. John's (NY)": "St. John's",
@@ -662,18 +662,20 @@ def write_static_site(
         )
 
     curated_games = pd.DataFrame(
-                [
-                        {
-                                "Matchup": f"{team_a} vs. {team_b}",
-                                "Prediction": f"{prediction}{' ‼️' if flagged else ''}",
-                        }
-                        for team_a, team_b, prediction, flagged in JOSH_FRYE_TOP_10_GAMES
-                ]
+        [
+            {
+            "Winner": f"{winner} {winner_score}",
+            "Loser": f"{loser} {loser_score}",
+            "Upset Alert": "‼️" if flagged else "",
+            }
+            for winner, winner_score, loser, loser_score, flagged in JOSH_FRYE_TOP_10_GAMES
+        ]
     )
     curated_games_section = f"""
     <section id="josh-frye-top-10">
       <h2>Josh Frye's Top 10 Games of the Week</h2>
-            <div class="table-wrap curated-table-wrap">{table_html(curated_games, 'curated-table')}</div>
+          <div class="table-wrap curated-table-wrap">{table_html(curated_games, 'curated-table')}</div>
+          <p class="meta curated-legend">‼️ marks Josh Frye's upset alert.</p>
     </section>
 """
 
@@ -790,7 +792,7 @@ def write_static_site(
     .curated-table-wrap {{ display: flex; justify-content: center; }}
     table.curated-table {{ width: min(100%, 720px); min-width: 0; }}
     .curated-table th, .curated-table td {{ white-space: normal; }}
-    .curated-table th:last-child, .curated-table td:last-child {{ text-align: right; }}
+    .curated-table th:last-child, .curated-table td:last-child {{ text-align: center; }}
     footer {{ margin-top: 2rem; color: #536176; font-size: 0.9rem; }}
   </style>
 </head>

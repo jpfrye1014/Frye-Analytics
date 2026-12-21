@@ -227,22 +227,24 @@ class StaticSiteTests(unittest.TestCase):
         )
         headers = curated_table[0]
         rows = [dict(zip(headers, row)) for row in curated_table[1:]]
+        self.assertEqual(headers, ["Winner", "Loser", "Upset Alert"])
         self.assertEqual(
-            [(row["Matchup"], row["Prediction"]) for row in rows],
+            [(row["Winner"], row["Loser"], row["Upset Alert"]) for row in rows],
             [
-                ("Utah State vs. George Washington", "Utah State 101 - George Washington 88"),
-                ("Texas Tech vs. Duke", "Duke 86 - Texas Tech 79"),
-                ("UConn vs. Georgetown", "UConn 65 - Georgetown 68 ‼️"),
-                ("Mississippi Valley State vs. Ohio State", "Ohio State 79 - MVSU 63"),
-                ("Providence vs. Villanova", "Providence 80 - Villanova 79 ‼️"),
-                ("UCSB vs. Fresno State", "UCSB 77 - Fresno State 62"),
-                ("Longwood vs. Georgia Tech", "Georgia Tech 71 - Longwood 69 ‼️"),
-                ("Oklahoma vs. SMU", "Oklahoma 69 - SMU 80"),
-                ("Santa Clara vs. Oregon State", "Oregon State 92 - Santa Clara 85"),
-                ("St. John's vs. Seton Hall", "St. John's 97 - Seton Hall 100 ‼️"),
+                ("Utah State 101", "George Washington 88", ""),
+                ("Duke 86", "Texas Tech 79", ""),
+                ("Georgetown 68", "UConn 65", "‼️"),
+                ("Ohio State 79", "MVSU 63", ""),
+                ("Providence 80", "Villanova 79", "‼️"),
+                ("UCSB 77", "Fresno State 62", ""),
+                ("Georgia Tech 71", "Longwood 69", "‼️"),
+                ("SMU 80", "Oklahoma 69", ""),
+                ("Oregon State 92", "Santa Clara 85", ""),
+                ("Seton Hall 100", "St. John's 97", "‼️"),
             ],
         )
         self.assertIn(".curated-table-wrap { display: flex; justify-content: center; }", html)
+        self.assertIn("‼️ marks Josh Frye's upset alert.", html)
 
 
 class FryeUpsetIndexTests(unittest.TestCase):
