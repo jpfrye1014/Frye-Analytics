@@ -789,8 +789,8 @@ def write_static_site(
     .alert-low .table-wrap {{ border-left: 5px solid #3a8d52; }}
     .alert-low tbody td {{ background: #e7f4e8; }}
     .alert-low thead th {{ background: #c7e6cd; }}
-    .curated-table-wrap {{ display: flex; justify-content: center; }}
-    table.curated-table {{ width: min(100%, 720px); min-width: 0; }}
+    .curated-table-wrap {{ width: min(100%, 720px); margin-inline: auto; }}
+    table.curated-table {{ width: 100%; min-width: 0; }}
     .curated-table th, .curated-table td {{ white-space: normal; }}
     .curated-table th:last-child, .curated-table td:last-child {{ text-align: center; }}
     footer {{ margin-top: 2rem; color: #536176; font-size: 0.9rem; }}

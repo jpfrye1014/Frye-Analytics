@@ -243,7 +243,8 @@ class StaticSiteTests(unittest.TestCase):
                 ("Seton Hall 100", "St. John's 97", "‼️"),
             ],
         )
-        self.assertIn(".curated-table-wrap { display: flex; justify-content: center; }", html)
+        self.assertIn(".curated-table-wrap { width: min(100%, 720px); margin-inline: auto; }", html)
+        self.assertIn("table.curated-table { width: 100%; min-width: 0; }", html)
         self.assertIn("‼️ marks Josh Frye's upset alert.", html)
 
 
