@@ -811,6 +811,7 @@ def write_static_site(
     <p class="meta">Generated {generated_at} | H2H results: {game_window}</p>
     <p class="meta">{rank_note}</p>
     <nav>
+            <a href="https://github.com/jpfrye1014/Frye-Analytics/issues">Message Board</a>
         <a href="#josh-frye-top-10">Josh Frye Top 10</a>
 {upset_nav}
     <a href="#overall">Overall Top 20</a>
