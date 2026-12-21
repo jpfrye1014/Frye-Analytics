@@ -246,6 +246,8 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn(".curated-table-wrap { width: min(100%, 720px); margin-inline: auto; }", html)
         self.assertIn("table.curated-table { width: 100%; min-width: 0; }", html)
         self.assertIn("‼️ marks Josh Frye's upset alert.", html)
+        self.assertIn('alt="Total site visits"', html)
+        self.assertIn("visitor-badge.laobi.icu/badge?page_id=jpfrye1014.Frye-Analytics", html)
 
 
 class FryeUpsetIndexTests(unittest.TestCase):

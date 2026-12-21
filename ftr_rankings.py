@@ -14,6 +14,10 @@ TORVIK_CSV = Path(__file__).with_name("2027_team_results.csv")
 NET_RANKINGS_HTML = Path(__file__).with_name("2027_net_rankings.html")
 GAMES_CSV = Path(__file__).with_name("games.csv")
 SITE_PATH = Path(__file__).with_name("site") / "index.html"
+VISITOR_BADGE_URL = (
+    "https://visitor-badge.laobi.icu/badge?page_id=jpfrye1014.Frye-Analytics"
+    "&amp;left_text=visitors&amp;left_color=555&amp;right_color=3a8d52"
+)
 JOSH_FRYE_TOP_10_GAMES = (
     ("Utah State", 101, "George Washington", 88, False),
     ("Duke", 86, "Texas Tech", 79, False),
@@ -794,6 +798,8 @@ def write_static_site(
     .curated-table th, .curated-table td {{ white-space: normal; }}
     .curated-table th:last-child, .curated-table td:last-child {{ text-align: center; }}
     footer {{ margin-top: 2rem; color: #536176; font-size: 0.9rem; }}
+    .site-counter {{ display: flex; justify-content: center; margin-top: 1rem; }}
+    .site-counter img {{ display: block; width: auto; height: 20px; }}
   </style>
 </head>
 <body>
@@ -832,6 +838,9 @@ def write_static_site(
       Baseline averages Torvik adjusted net efficiency and NCAA NET rank, each
       normalized across Division I to a 0-25 scale. Lower scores are stronger.
             Head-to-head adjustments use the weekly game results supplied to the model.
+            <p class="site-counter">
+                <img src="{VISITOR_BADGE_URL}" alt="Total site visits" width="100" height="20" referrerpolicy="no-referrer">
+            </p>
     </footer>
   </main>
 </body>
