@@ -14,6 +14,7 @@ from ftr_rankings import (
     load_scheduled_games,
     load_torvik_teams,
     update_ftr_top20,
+    write_static_site,
 )
 
 
@@ -194,6 +195,47 @@ class RankingHistoryTests(unittest.TestCase):
 
         self.assertEqual(bottom["team"].tolist(), ["Gamma", "Beta", "Alpha"])
         self.assertEqual(bottom["conf"].tolist(), ["B", "A", "ACC"])
+
+
+class StaticSiteTests(unittest.TestCase):
+    def test_curated_top_ten_is_first_section_and_preserves_user_order(self) -> None:
+        empty_board = pd.DataFrame(columns=["rank", "team"])
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "index.html"
+            write_static_site(
+                empty_board,
+                empty_board,
+                empty_board,
+                pd.DataFrame(columns=["date"]),
+                output_path=output,
+                conference_rankings=empty_board,
+                has_previous_rankings=False,
+                upset_games=pd.DataFrame(),
+            )
+            html = output.read_text(encoding="utf-8")
+
+        curated_start = html.index('<section id="josh-frye-top-10">')
+        self.assertLess(curated_start, html.index('<section id="upset-index">'))
+        self.assertLess(curated_start, html.index('<section id="overall">'))
+        self.assertEqual(
+            [
+                "Utah State vs. George Washington",
+                "Texas Tech vs. Duke",
+                "UConn vs. Georgetown",
+                "Mississippi Valley State vs. Ohio State",
+                "Providence vs. Villanova",
+                "UCSB vs. Fresno State",
+                "Longwood vs. Georgia Tech",
+                "Oklahoma vs. SMU",
+                "Santa Clara vs. Oregon State",
+                "St. John's vs. Seton Hall",
+            ],
+            [
+                line.split("<td>", 1)[1].split("</td>", 1)[0]
+                for line in html.splitlines()
+                if "<td>" in line
+            ],
+        )
 
 
 class FryeUpsetIndexTests(unittest.TestCase):

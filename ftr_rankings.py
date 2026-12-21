@@ -14,6 +14,18 @@ TORVIK_CSV = Path(__file__).with_name("2027_team_results.csv")
 NET_RANKINGS_HTML = Path(__file__).with_name("2027_net_rankings.html")
 GAMES_CSV = Path(__file__).with_name("games.csv")
 SITE_PATH = Path(__file__).with_name("site") / "index.html"
+JOSH_FRYE_TOP_10_GAMES = (
+    ("Utah State", "George Washington"),
+    ("Texas Tech", "Duke"),
+    ("UConn", "Georgetown"),
+    ("Mississippi Valley State", "Ohio State"),
+    ("Providence", "Villanova"),
+    ("UCSB", "Fresno State"),
+    ("Longwood", "Georgia Tech"),
+    ("Oklahoma", "SMU"),
+    ("Santa Clara", "Oregon State"),
+    ("St. John's", "Seton Hall"),
+)
 NET_TEAM_ALIASES = {
     "St. John's (NY)": "St. John's",
     "Southern California": "USC",
@@ -646,6 +658,16 @@ def write_static_site(
             float_format=lambda value: f"{value:.2f}",
         )
 
+    curated_games = pd.DataFrame(
+        {"Matchup": [f"{team_a} vs. {team_b}" for team_a, team_b in JOSH_FRYE_TOP_10_GAMES]}
+    )
+    curated_games_section = f"""
+    <section id="josh-frye-top-10">
+      <h2>Josh Frye's Top 10 Games of the Week</h2>
+      <div class="table-wrap">{table_html(curated_games)}</div>
+    </section>
+"""
+
     upset_groups = (
         ("upset-alert", "Upset Alert", "alert-high"),
         ("on-the-fences", "On the Fences", "alert-medium"),
@@ -768,12 +790,14 @@ def write_static_site(
     <p class="meta">Generated {generated_at} | H2H results: {game_window}</p>
     <p class="meta">{rank_note}</p>
     <nav>
+        <a href="#josh-frye-top-10">Josh Frye Top 10</a>
 {upset_nav}
-      <a href="#overall">Overall Top 20</a>
+    <a href="#overall">Overall Top 20</a>
       <a href="#mid-major">Mid-Major Top 20</a>
             <a href="#bottom">Full Rankings (Worst to Best)</a>
       <a href="#conferences">Conference Rankings</a>
     </nav>
+{curated_games_section}
 {upset_section}
     <section id="overall">
       <h2>Overall Top 20</h2>
