@@ -239,8 +239,8 @@ class StaticSiteTests(unittest.TestCase):
         self.assertEqual(
             [(row["Winner"], row["Loser"], row["Upset Alert"]) for row in rows],
             [
-                ("Utah State 101", "George Washington 88", ""),
-                ("Duke 86", "Texas Tech 79", ""),
+                ("George Washington 78", "Utah St. 68", "‼️"),
+                ("Duke 68", "Texas Tech 48", ""),
                 ("Georgetown 68", "UConn 65", "‼️"),
                 ("Ohio State 79", "MVSU 63", ""),
                 ("Providence 80", "Villanova 79", "‼️"),

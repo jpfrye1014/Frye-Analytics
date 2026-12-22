@@ -69,8 +69,8 @@ TORVIK_TEAM_ALIASES = {
     "USC Upstate": "South Carolina Upstate",
 }
 JOSH_FRYE_TOP_10_GAMES = (
-    ("Utah State", 101, "George Washington", 88, False),
-    ("Duke", 86, "Texas Tech", 79, False),
+    ("George Washington", 78, "Utah St.", 68, True),
+    ("Duke", 68, "Texas Tech", 48, False),
     ("Georgetown", 68, "UConn", 65, True),
     ("Ohio State", 79, "MVSU", 63, False),
     ("Providence", 80, "Villanova", 79, True),
