@@ -69,16 +69,16 @@ TORVIK_TEAM_ALIASES = {
     "USC Upstate": "South Carolina Upstate",
 }
 JOSH_FRYE_TOP_10_GAMES = (
-    ("George Washington", 78, "Utah St.", 68, True),
-    ("Duke", 68, "Texas Tech", 48, False),
-    ("Georgetown", 68, "UConn", 65, True),
-    ("Ohio State", 79, "MVSU", 63, False),
-    ("Providence", 80, "Villanova", 79, True),
-    ("UCSB", 77, "Fresno State", 62, False),
-    ("Georgia Tech", 71, "Longwood", 69, True),
-    ("SMU", 80, "Oklahoma", 69, False),
-    ("Oregon State", 92, "Santa Clara", 85, False),
-    ("Seton Hall", 100, "St. John's", 97, True),
+    ("Utah State", 101, "George Washington", 88, False, "George Washington 78–Utah State 68"),
+    ("Duke", 86, "Texas Tech", 79, False, "Duke 68–Texas Tech 48"),
+    ("Georgetown", 68, "UConn", 65, True, ""),
+    ("Ohio State", 79, "MVSU", 63, False, ""),
+    ("Providence", 80, "Villanova", 79, True, ""),
+    ("UCSB", 77, "Fresno State", 62, False, ""),
+    ("Georgia Tech", 71, "Longwood", 69, True, ""),
+    ("SMU", 80, "Oklahoma", 69, False, ""),
+    ("Oregon State", 92, "Santa Clara", 85, False, ""),
+    ("Seton Hall", 100, "St. John's", 97, True, ""),
 )
 NET_TEAM_ALIASES = {
     "St. John's (NY)": "St. John's",
@@ -797,8 +797,9 @@ def write_static_site(
             "Winner": f"{winner} {winner_score}",
             "Loser": f"{loser} {loser_score}",
             "Upset Alert": "‼️" if flagged else "",
+            "Final Score": final_score,
             }
-            for winner, winner_score, loser, loser_score, flagged in JOSH_FRYE_TOP_10_GAMES
+            for winner, winner_score, loser, loser_score, flagged, final_score in JOSH_FRYE_TOP_10_GAMES
         ]
     )
     curated_games_section = f"""

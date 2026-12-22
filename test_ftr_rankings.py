@@ -235,20 +235,23 @@ class StaticSiteTests(unittest.TestCase):
         )
         headers = curated_table[0]
         rows = [dict(zip(headers, row)) for row in curated_table[1:]]
-        self.assertEqual(headers, ["Winner", "Loser", "Upset Alert"])
+        self.assertEqual(headers, ["Winner", "Loser", "Upset Alert", "Final Score"])
         self.assertEqual(
-            [(row["Winner"], row["Loser"], row["Upset Alert"]) for row in rows],
             [
-                ("George Washington 78", "Utah St. 68", "‼️"),
-                ("Duke 68", "Texas Tech 48", ""),
-                ("Georgetown 68", "UConn 65", "‼️"),
-                ("Ohio State 79", "MVSU 63", ""),
-                ("Providence 80", "Villanova 79", "‼️"),
-                ("UCSB 77", "Fresno State 62", ""),
-                ("Georgia Tech 71", "Longwood 69", "‼️"),
-                ("SMU 80", "Oklahoma 69", ""),
-                ("Oregon State 92", "Santa Clara 85", ""),
-                ("Seton Hall 100", "St. John's 97", "‼️"),
+                (row["Winner"], row["Loser"], row["Upset Alert"], row["Final Score"])
+                for row in rows
+            ],
+            [
+                ("Utah State 101", "George Washington 88", "", "George Washington 78–Utah State 68"),
+                ("Duke 86", "Texas Tech 79", "", "Duke 68–Texas Tech 48"),
+                ("Georgetown 68", "UConn 65", "‼️", ""),
+                ("Ohio State 79", "MVSU 63", "", ""),
+                ("Providence 80", "Villanova 79", "‼️", ""),
+                ("UCSB 77", "Fresno State 62", "", ""),
+                ("Georgia Tech 71", "Longwood 69", "‼️", ""),
+                ("SMU 80", "Oklahoma 69", "", ""),
+                ("Oregon State 92", "Santa Clara 85", "", ""),
+                ("Seton Hall 100", "St. John's 97", "‼️", ""),
             ],
         )
         self.assertIn(".curated-table-wrap { width: min(100%, 720px); margin-inline: auto; }", html)
