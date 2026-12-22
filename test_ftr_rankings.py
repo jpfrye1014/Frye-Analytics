@@ -14,6 +14,7 @@ from ftr_rankings import (
     load_previous_board_ranks,
     load_scheduled_games,
     load_torvik_teams,
+    team_logo_markup,
     update_ftr_top20,
     write_static_site,
 )
@@ -255,6 +256,19 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn("‼️ marks Josh Frye's upset alert.", html)
         self.assertIn('alt="Total site visits"', html)
         self.assertIn("visitor-badge.laobi.icu/badge?page_id=jpfrye1014.Frye-Analytics", html)
+
+    def test_team_logo_markup_escapes_names_and_supports_score_suffixes(self) -> None:
+        logo_urls = {"utahstate": "https://example.com/utah-state.png"}
+
+        logo_markup = team_logo_markup("Utah State 101", logo_urls)
+
+        self.assertIn('class="team-logo"', logo_markup)
+        self.assertIn('src="https://example.com/utah-state.png"', logo_markup)
+        self.assertIn("Utah State 101", logo_markup)
+        self.assertEqual(
+            team_logo_markup("Alpha & Beta", logo_urls),
+            "Alpha &amp; Beta",
+        )
 
 
 class FryeUpsetIndexTests(unittest.TestCase):

@@ -1,8 +1,12 @@
 from datetime import date, datetime, timedelta, timezone
 from html import escape
 from html.parser import HTMLParser
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
+import json
+import re
+import urllib.request
 
 import numpy as np
 import pandas as pd
@@ -19,6 +23,51 @@ VISITOR_BADGE_URL = (
     "https://visitor-badge.laobi.icu/badge?page_id=jpfrye1014.Frye-Analytics"
     "&amp;left_text=visitors&amp;left_color=555&amp;right_color=3a8d52"
 )
+ESPN_TEAM_API_URL = (
+    "https://site.api.espn.com/apis/site/v2/sports/basketball/"
+    "mens-college-basketball/teams?limit=1000"
+)
+TORVIK_TEAM_ALIASES = {
+    "Miami FL": "Miami",
+    "Iowa St.": "Iowa State",
+    "Connecticut": "UConn",
+    "Utah St.": "Utah State",
+    "Mississippi": "Ole Miss",
+    "Ohio St.": "Ohio State",
+    "Pittsburgh": "Pitt",
+    "Seattle": "Seattle U",
+    "McNeese St.": "McNeese",
+    "Penn St.": "Penn State",
+    "Sam Houston St.": "Sam Houston",
+    "Illinois Chicago": "UIC",
+    "Appalachian St.": "App State",
+    "Kent St.": "Kent State",
+    "Cal St. Fullerton": "Cal State Fullerton",
+    "San Jose St.": "San Jose State",
+    "Texas A&M Corpus Chris": "Texas A&M-Corpus Christi",
+    "East Tennessee St.": "East Tennessee State",
+    "Cal St. Northridge": "CSUN",
+    "South Dakota St.": "South Dakota State",
+    "Tennessee Martin": "UT Martin",
+    "North Dakota St.": "North Dakota State",
+    "Jacksonville St.": "Jacksonville State",
+    "Cal St. Bakersfield": "Cal State Bakersfield",
+    "UMKC": "Kansas City",
+    "Northwestern St.": "Northwestern State",
+    "Southeastern Louisiana": "Southeastern Louisiana",
+    "Nebraska Omaha": "Omaha",
+    "Cal Baptist": "California Baptist",
+    "Grambling St.": "Grambling",
+    "Southeast Missouri St.": "Southeast Missouri State",
+    "New Orleans": "LSU New Orleans",
+    "Ball St.": "Ball State",
+    "Louisiana Monroe": "UL Monroe",
+    "South Carolina St.": "South Carolina State",
+    "Nicholls St.": "Nicholls",
+    "Mississippi Valley St.": "Mississippi Valley State",
+    "Albany": "UAlbany",
+    "USC Upstate": "South Carolina Upstate",
+}
 JOSH_FRYE_TOP_10_GAMES = (
     ("Utah State", 101, "George Washington", 88, False),
     ("Duke", 86, "Texas Tech", 79, False),
@@ -112,6 +161,71 @@ NET_TEAM_ALIASES = {
     "NC State": "N.C. State",
     "Southern Miss.": "Southern Miss",
 }
+
+
+def normalize_team_name(team: object) -> str:
+    return re.sub(r"[^a-z0-9]+", "", str(team).lower())
+
+
+@lru_cache(maxsize=1)
+def load_espn_team_logo_urls() -> dict[str, str]:
+    """Load ESPN college-basketball logo URLs by normalized team name."""
+    try:
+        with urllib.request.urlopen(ESPN_TEAM_API_URL, timeout=15) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (OSError, json.JSONDecodeError, TimeoutError):
+        return {}
+
+    logo_urls: dict[str, str] = {}
+    teams = payload.get("sports", [{}])[0].get("leagues", [{}])[0].get("teams", [])
+    for team_entry in teams:
+        team = team_entry.get("team", {})
+        logos = team.get("logos", [])
+        logo_url = next(
+            (
+                logo.get("href")
+                for logo in logos
+                if logo.get("href") and set(logo.get("rel", [])) >= {"full", "default"}
+            ),
+            logos[0].get("href") if logos else None,
+        )
+        if not logo_url:
+            continue
+        for field in ("location", "displayName", "name", "shortDisplayName", "abbreviation"):
+            value = team.get(field)
+            if value:
+                logo_urls.setdefault(normalize_team_name(value), logo_url)
+
+    for torvik_name, espn_name in TORVIK_TEAM_ALIASES.items():
+        espn_key = normalize_team_name(espn_name)
+        torvik_key = normalize_team_name(torvik_name)
+        if espn_key in logo_urls:
+            logo_urls.setdefault(torvik_key, logo_urls[espn_key])
+    return logo_urls
+
+
+def team_logo_markup(team: object, logo_urls: dict[str, str]) -> str:
+    """Return escaped team text with an optional adjacent ESPN logo."""
+    team_text = str(team)
+    alias_key = normalize_team_name(team_text)
+    logo_url = logo_urls.get(alias_key)
+
+    if logo_url is None:
+        score_suffix = re.search(r"\s+\d+$", team_text)
+        if score_suffix:
+            alias_key = normalize_team_name(team_text[: score_suffix.start()])
+            logo_url = logo_urls.get(alias_key)
+    if logo_url is None:
+        return escape(team_text)
+
+    return (
+        '<span class="team-cell">'
+        f'<img class="team-logo" src="{escape(logo_url, quote=True)}" '
+        'alt="" loading="lazy" width="24" height="24">'
+        f'<span>{escape(team_text)}</span></span>'
+    )
+
+
 class HTMLTableParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
@@ -636,6 +750,7 @@ def write_static_site(
     conference_rankings: pd.DataFrame,
     has_previous_rankings: bool,
     upset_games: pd.DataFrame | None = None,
+    team_logo_urls: dict[str, str] | None = None,
 ) -> None:
     if "date" in games_df and not games_df.empty:
         game_window = escape(f"{games_df['date'].min()} to {games_df['date'].max()}")
@@ -658,11 +773,21 @@ def write_static_site(
         classes = ["ranking-table"]
         if extra_class is not None:
             classes.append(extra_class)
-        return board.to_html(
+        logo_board = board.copy()
+        logos = team_logo_urls or {}
+        team_columns = {
+            "team", "Team", "Team A", "Team B", "FTR favorite", "Underdog",
+            "Winner", "Loser", "School",
+        }
+        for column in team_columns.intersection(logo_board.columns):
+            logo_board[column] = logo_board[column].map(
+                lambda value: team_logo_markup(value, logos)
+            )
+        return logo_board.to_html(
             index=False,
             border=0,
             classes=classes,
-            escape=True,
+            escape=False,
             float_format=lambda value: f"{value:.2f}",
         )
 
@@ -804,6 +929,8 @@ def write_static_site(
     .site-counter img {{ display: block; width: auto; height: 20px; }}
     .share-control {{ display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }}
     .share-control button {{ padding: 0.3rem 0.55rem; border: 1px solid #536176; border-radius: 4px; background: white; color: #172033; font: inherit; cursor: pointer; }}
+    .team-cell {{ display: inline-flex; align-items: center; gap: 0.45rem; }}
+    .team-logo {{ width: 24px; height: 24px; object-fit: contain; flex: 0 0 24px; }}
   </style>
 </head>
 <body>
@@ -958,6 +1085,7 @@ if __name__ == "__main__":
         conference_rankings=conference_rankings,
         has_previous_rankings=previous_rankings is not None,
         upset_games=upset_games,
+        team_logo_urls=load_espn_team_logo_urls(),
     )
 
     print("Overall Top 20")
